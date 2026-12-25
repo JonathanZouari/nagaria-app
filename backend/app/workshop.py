@@ -6,11 +6,11 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from postgrest.exceptions import APIError
 from pydantic import Field
 
-from app import links
+from app import links, photos
 from app.customer import Shop, must_be_buildable, quote_payload
 from app.database import database
 from app.draft import Change, changed
@@ -145,7 +145,9 @@ def board() -> dict:
 def details(request_id: UUID, found: Found) -> dict:
     quotes = _rows("quotes", request_id, "*,expired,outdated,quote_lines(*)")
     versions = _rows("design_versions", request_id)
-    request = {k: v for k, v in found.items() if k not in ("draft_design", "link_version")}
+    request = {
+        k: v for k, v in found.items() if k not in ("draft_design", "link_version", "caller")
+    }
     for quote in quotes:
         quote["quote_lines"].sort(key=lambda line: line["position"])
     return {
@@ -154,12 +156,22 @@ def details(request_id: UUID, found: Found) -> dict:
         "wardrobe": (versions[-1]["design"] if versions else found["draft_design"])["wardrobes"][0],
         "versions": versions,
         "quotes": quotes,
+        "has_photo": bool(photos.of(found["id"])),
         "measurements": _rows("measurements", request_id),
         "conversations": _rows(
             "conversations", request_id, "id,created_at,summary,messages(role,text,position)"
         ),
         "events": _rows("request_events", request_id),
     }
+
+
+@router.get("/requests/{request_id}/photo")
+def photo(found: Found) -> Response:
+    rows = photos.of(found["id"])
+    if not rows:
+        raise ApiError(404, "not_found", "אין תמונה לבקשה הזו")
+    headers = {"Cache-Control": "no-store"}
+    return Response(photos.read(rows[-1]), media_type="image/jpeg", headers=headers)
 
 
 def _latest(request_id: UUID) -> tuple[int, Wardrobe]:
@@ -355,7 +367,9 @@ def move(move: Move, found: Found) -> dict:
 
 @router.delete("/requests/{request_id}/personal-data")
 def delete_personal_data(found: Found) -> dict:
+    rows = photos.of(found["id"])
     _run("delete_personal_data", p_request=found["id"])
+    photos.remove(rows)
     return {"deleted": True}
 
 

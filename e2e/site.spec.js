@@ -31,6 +31,10 @@ test("a wardrobe goes from a sentence to a sent request", async ({ page, request
   await page.getByLabel("קומה").fill("3");
   await page.getByRole("button", { name: "שליחה לנגר" }).click();
   await expect(page.getByRole("heading", { name: "הבקשה נשלחה לנגר" })).toBeFocused();
+
+  const id = (await page.locator("#mine").getAttribute("href")).split("/").at(-1).split(".")[0]; // leave nothing on the board
+  await request.post(`/api/workshop/requests/${id}/status`, { data: { seen_status: "waiting_carpenter", to: "closed_lost", lost_reason: "other" } });
+  expect((await request.delete(`/api/workshop/requests/${id}/personal-data`)).ok()).toBe(true);
 });
 
 test("a failed save keeps the wardrobe and can be tried again", async ({ page }) => {

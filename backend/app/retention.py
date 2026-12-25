@@ -9,6 +9,7 @@ from threading import Event, Thread
 import httpx
 from postgrest.exceptions import APIError
 
+from app import photos
 from app.database import database
 
 logger = logging.getLogger("uvicorn.error")
@@ -18,6 +19,7 @@ DAY = 24 * 60 * 60
 def delete_expired() -> None:
     try:
         database().rpc("delete_expired", {}).execute()
+        photos.remove_ownerless()
     except (APIError, httpx.HTTPError) as error:
         logger.error("Deleting expired data failed: %s", type(error).__name__)
 

@@ -1,7 +1,6 @@
 """Voice conversations. The backend opens each call itself, so no OpenAI key reaches the browser."""
 
 import hashlib
-import hmac
 import json
 import logging
 import os
@@ -16,7 +15,7 @@ from fastapi import APIRouter, BackgroundTasks, Header, Response
 from postgrest.exceptions import APIError
 from pydantic import Field
 
-from app import agent, mail
+from app import agent, links, mail
 from app.customer import Mine, Phone, Shop, not_a_draft
 from app.database import database, required_env
 from app.errors import ApiError
@@ -79,17 +78,10 @@ def _time_is_up(conversation_id: str, call_id: str) -> None:
         logger.error("Closing a conversation failed: %s", type(error).__name__)
 
 
-def _caller(address: str) -> str | None:
-    if not address:  # only without the hosting proxy: local work
-        return None
-    message = f"{datetime.now(UTC).date()}.{address}".encode()
-    return hmac.new(required_env("LINK_SECRET").encode(), message, hashlib.sha256).hexdigest()
-
-
 def _start(request_id: str, address: str) -> str:
     limits = {
         "p_request": request_id,
-        "p_caller": _caller(address),
+        "p_caller": links.caller(address),
         "p_per_caller": MAX_PER_CALLER,
         "p_per_request": MAX_PER_REQUEST,
         "p_per_day": int(os.getenv("VOICE_CALLS_PER_DAY") or 30),

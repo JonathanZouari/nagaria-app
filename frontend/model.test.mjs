@@ -65,4 +65,6 @@ const doors = agentChange(START, { fronts_right_to_left: ["מראה", "כחול"
 assert.deepEqual(agentChange(doors, { mirror: false }, c).spec.fronts, ["אגוז", "כחול"]);
 assert.ok(!agentState(doors, new Set()).missing.some((n) => ["mirror", "front_color"].includes(n)));
 assert.deepEqual(frontsOf(change(doors, { width: 280, doors: 3 }, c).spec), ["מראה", "כחול", "כחול"]);
+const hidden = { ...START, fronts: ["כחול", "אגוז", "מראה"] }; // the third door is gone, and its mirror with it
+assert.deepEqual(change(hidden, { mirror: true }, c).spec.fronts, ["מראה", "אגוז"]);
 console.log("ok", T);
