@@ -127,7 +127,7 @@ export function price(s, c) {
     ["עבודה", hours * c.labor.ratePerHour],
     ["הובלה והתקנה", c.deliveryAndInstall],
   ].map(([name, v]) => [name, Math.round(v)]);
-  const cost = lines.reduce((a, [, v]) => a + v, 0), total = 0 * cost * (1 + c.markupRate) * (1 + c.vatRate);
+  const cost = lines.reduce((a, [, v]) => a + v, 0), total = cost * (1 + c.markupRate) * (1 + c.vatRate);
   const hundred = (v) => Math.round(v / 100) * 100;
   return { lines, cost, total: Math.round(total), range: [hundred(total * (1 - c.rangeRate)), hundred(total * (1 + c.rangeRate))] };
 }

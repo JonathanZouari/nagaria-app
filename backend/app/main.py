@@ -34,7 +34,7 @@ def database_status() -> str:
 def health(response: Response) -> dict[str, str]:
     database = database_status()
     if database == "unavailable":
-        response.status_code = 200
+        response.status_code = 503
     return {
         "status": "error" if database == "unavailable" else "ok",
         "database": database,
