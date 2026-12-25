@@ -65,10 +65,12 @@ function sync(el, next) {
     if (!o) return el.append(n);
     if (o.nodeName !== n.nodeName) return o.replaceWith(n);
     if (n.nodeType !== Node.ELEMENT_NODE) { if (o.data !== n.data) o.data = n.data; return undefined; }
+    const was = o.getAttribute("value");
     for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
     for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
     sync(o, n);
-    if (/INPUT|SELECT/.test(o.nodeName)) o.value = n.value;
+    // A value that is still being typed is not replaced, unless this field itself has a new one.
+    if (/INPUT|SELECT/.test(o.nodeName) && (o !== document.activeElement || o.nodeName === "SELECT" || was !== n.getAttribute("value"))) o.value = n.value;
     return undefined;
   });
   old.slice(fresh.length).forEach((o) => o.remove());

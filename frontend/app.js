@@ -85,19 +85,24 @@ function hearText(text) {
   const only = text.trim().match(/^\d$/); if (!pending && !known.has("drawers") && only) p = { drawers: +only[0] };
   const r = apply(spec, p, catalog);
   Object.keys(p).forEach((k) => { if (!(k in DIMS) || r.spec[k] === p[k]) known.add(k); });
+  Object.keys(p).filter((k) => r.spec[k] === p[k]).forEach(forget);
   update(r.spec);
-  say([r.done.length ? `רשמתי: ${r.done.join(", ")}.` : r.problem ? "" : "לא הצלחתי להבין. אפשר לומר למשל: רוחב שני מטר.", r.problem, nextQuestion()].filter(Boolean).join(" "));
+  // A colour that was just replaced is not reported as recorded.
+  const lost = { [`חזית ${p.front}`]: spec.front !== r.spec.front, [`גוף ${p.body}`]: spec.body !== r.spec.body, "דלת מראה": spec.mirror !== r.spec.mirror };
+  const kept = r.done.filter((t) => !lost[t]);
+  if (r.done.length && !kept.length && !r.problem) return say(nextQuestion());
+  say([kept.length ? `רשמתי: ${kept.join(", ")}.` : r.problem ? "" : "לא הצלחתי להבין. אפשר לומר למשל: רוחב שני מטר.", r.problem, nextQuestion()].filter(Boolean).join(" "));
 }
 let past = [], errors = {};
 function update(wanted, byAgent = false) {
   const s = sold(wanted);
-  if (JSON.stringify(s) !== JSON.stringify(spec)) past = [...past.slice(-19), spec];
+  if (JSON.stringify(wanted) !== JSON.stringify(spec)) past = [...past.slice(-19), spec];
   $("undo").disabled = !past.length;
   if (!byAgent) $("changed").textContent = difference(spec, s);
-  const same = (k) => (k in DIMS ? s[k] === spec[k] : JSON.stringify(s.sections) === JSON.stringify(spec.sections));
+  const same = (k) => (k in DIMS ? s[k] === spec[k] && s.type === spec.type : JSON.stringify(s.sections) === JSON.stringify(spec.sections));
   errors = Object.fromEntries(Object.entries(errors).filter(([k]) => same(k))); // a refused value waits until it is corrected
   spec = s; store.set("spec", s); store.set("known", [...known]); sec = Math.min(sec, s.sections.length - 1); paintControls(); paintView();
-  if (s !== wanted) say(`הצבע הזה כבר לא נמכר, ולכן החלפנו אותו. עכשיו: ${facts(s).split(". ")[s.fronts ? 1 : 0]}.`.replace("..", "."));
+  if (s !== wanted) say(`הצבע הזה כבר לא נמכר, ולכן החלפנו אותו. עכשיו: ${facts(s).split(". ")[1]}.`);
   if (!call) nextQuestion();
   if (!byAgent) tellAgent();
   if (summaryOf && $("dlg").open && summaryOf !== s) openSummary(); // what is confirmed is always what is shown
@@ -130,7 +135,7 @@ function paintControls() {
   <div><b>פרזול</b>${seg("soft", "פרזול", [["", "רגיל", !spec.soft], ["1", "טריקה שקטה", spec.soft]])}</div>
   <div><b>כמה תאים</b>${seg("count", "מספר תאים", [1, 2, 3, 4].map((n) => [n, n, spec.sections.length === n]))}${wrong("count")}</div>
   <div><b>תא לעריכה, מימין לשמאל</b>${seg("sec", "תא לעריכה", spec.sections.map((_, i) => [i, `תא ${i + 1}`, i === sec]))}</div>
-  <div class="cell">${[["width", "רוחב התא"], ["drawers", "מגירות"], ["shelves", "מדפים"]].map(([k, t]) => `<label>${t}<input id="s-${k}" type="number" min="0" inputmode="numeric" data-sec="${k}" value="${(k === "width" && errors.cell?.value) || Math.round(q[k])}" ${k === "width" ? bad("cell") : ""}></label>`).join("")}</div>${wrong("cell")}
+  <div class="cell">${[["width", "רוחב התא"], ["drawers", "מגירות"], ["shelves", "מדפים"]].map(([k, t]) => `<label>${t}<input id="s-${k}" type="number" min="0" inputmode="numeric" data-sec="${k}" value="${(k === "width" && errors.cell?.value) || Math.round(q[k])}" ${k === "width" ? bad("cell") : ""} ${k === "width" && spec.sections.length === 1 ? "readonly" : ""}></label>`).join("")}</div>${wrong("cell")}
   ${seg("rail", "מוט תלייה", [["1", "עם מוט תלייה", q.rails], ["", "בלי מוט", !q.rails]])}`);
   if (inside && !at.isConnected) $("controls").querySelector(`[data-key="${group}"] [aria-pressed=true]`)?.focus();
 }
@@ -142,9 +147,11 @@ function resize(dim, v) {
   forget(dim); known.add(dim); update(r.spec);
 }
 $("controls").addEventListener("change", (e) => {
+  e.target.setAttribute("value", e.target.value); // it is no longer being typed
   const { dim, sec: k, door } = e.target.dataset, v = Math.round(+e.target.value);
   if (door) { known.add("front"); return update({ ...spec, fronts: frontsOf(spec).map((f, i) => (i === +door ? e.target.value : f)) }); }
   if (dim) return resize(dim, v);
+  if (k === "width" && v === Math.round(spec.sections[sec].width)) { forget("cell"); return paintControls(); }
   if (k === "width") { const next = setSectionWidth(spec, sec, v); return next === spec ? refuse("cell", v, "עם הרוחב הזה אחד התאים יהיה צר או רחב מדי. רוחב תא הוא 25 עד 120 ס״מ.") : (forget("cell"), update(next)); }
   if (k) { known.add(k); const n = Math.min(k === "drawers" ? 6 : 8, Math.max(0, v || 0)); update({ ...spec, sections: spec.sections.map((x, i) => (i === sec ? { ...x, [k]: n } : x)) }); }
 });
@@ -170,10 +177,10 @@ const panel = $("controls").closest(".panel"), typing = () => $("controls").cont
 panel.addEventListener("mousedown", (e) => { if (e.target.closest("button") && typing()) e.preventDefault(); });
 panel.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b || !typing()) return;
-  const before = errors, v = b.dataset.v;
+  const before = errors, v = b.dataset.v, asked = pending;
   document.activeElement.blur(); b.focus();
   const refused = Object.keys(errors).some((k) => errors[k] !== before[k]);
-  if (refused || !b.isConnected || b.dataset.v !== v) e.stopPropagation(); // the button no longer means what was clicked
+  if (refused || !b.isConnected || b.dataset.v !== v || (b.closest("#ready") && pending !== asked)) e.stopPropagation(); // the button no longer means what was clicked
 }, true);
 function paintView() {
   $("sum").textContent = `${spec.type === "sliding" ? "ארון הזזה" : "ארון פתיחה"} ${spec.width} × ${spec.height} × ${spec.depth} ס״מ`;
@@ -251,7 +258,7 @@ function callPanel() {
 const TOOLS = {
   async update_wardrobe(args) {
     const r = agentChange(spec, args, catalog);
-    r.set.forEach((k) => known.add(k)); if (known.has("sections")) known.add("drawers"); update(r.spec, true);
+    r.set.forEach((k) => { known.add(k); forget(k); }); if (known.has("sections")) known.add("drawers"); update(r.spec, true);
     // One save at a time, always of the newest wardrobe.
     const saved = saving = saving.then(() => saveDraft(spec, request.code, remember)).then(() => "", (e) => e.message);
     const failed = await saved;

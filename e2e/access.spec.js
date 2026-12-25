@@ -73,6 +73,23 @@ test("typing a size keeps the keyboard's place, and a click right after it count
   await expect(page.locator("#dlg")).toBeHidden();
 });
 
+test("a refused size never blocks the summary after it was corrected in words", async ({ page }) => {
+  await page.locator("#c-height").fill("500");
+  await page.locator("#c-height").press("Enter");
+  await expect(page.locator("#e-height")).toBeVisible();
+  await page.locator("#planText").fill("גובה 240");
+  await page.locator("#planText").press("Enter");
+  await expect(page.locator("#c-height")).toHaveValue("240");
+  await page.locator("#c-width").fill("250"); // the question moves on, so the old answer is not used
+  await page.locator("#ready").getByRole("button", { name: "200" }).click();
+  await expect(page.locator("#cells caption")).toContainText("250 × 240");
+  await page.locator("#s-shelves").fill("99");
+  await page.locator("#s-shelves").press("Enter");
+  await expect(page.locator("#s-shelves")).toHaveValue("8");
+  await page.locator("#finish").click();
+  await expect(page.locator("#dlg")).toBeVisible();
+});
+
 test("a colour that is no longer sold is replaced everywhere", async ({ page, request }) => {
   const config = await (await request.get("/api/config")).json();
   test.skip(!config.items, "needs the local database");
@@ -82,6 +99,7 @@ test("a colour that is no longer sold is replaced everywhere", async ({ page, re
   await page.locator("#sW").fill("240");
   await page.locator("#startForm .go").click();
   await expect(page.locator("#log")).toContainText("כבר לא נמכר");
+  await expect(page.locator("#log")).toContainText("עכשיו: חזית לבן");
   await expect(page.locator('[data-key="front"] [aria-pressed=true]')).toHaveCount(1);
   await expect(page.locator('[data-key="front"] [data-v="אגוז"], [data-key="mirror"]')).toHaveCount(0);
 });
