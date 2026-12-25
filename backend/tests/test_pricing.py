@@ -163,7 +163,7 @@ def test_discount_comes_after_markup_and_before_vat():
 @pytest.mark.parametrize(
     ("field", "value", "expected"),
     [
-        ("width", 500, {"width_mm", "door_count"}),
+        ("width", 500, {"width_mm", "door_count", "sections.0.width_mm", "sections.1.width_mm"}),
         ("height", 300, {"height_mm"}),
         ("depth", 40, {"depth_mm"}),
         ("doors", 4, {"door_count"}),
@@ -184,7 +184,7 @@ def test_sizes_the_workshop_cannot_build(field, value, expected):
         (
             {
                 "body": {"item_id": "body:מלמין לבן", "thickness_mm": 18},
-                "sections": [{"width_mm": 1964}],
+                "sections": [{"width_mm": 973}, {"width_mm": 973}],
             },
             "body",
         ),
