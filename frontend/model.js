@@ -225,3 +225,48 @@ export function apply(s, p, c) {
   }
   return { spec, done, problem };
 }
+
+// ---- the voice agent: the same wardrobe in its words, and its changes checked like any other change
+const AGENT = { type: "type", width_cm: "width", height_cm: "height", depth_cm: "depth", doors: "doors", body_color: "body", front_color: "front", mirror: "mirror", soft_close: "soft", sections: "sections" };
+
+export function agentState(s, known) {
+  const wardrobe = Object.fromEntries(Object.entries(AGENT).map(([name, key]) => [name, s[key]]));
+  wardrobe.sections = s.sections.map((q) => ({ width_cm: q.width, shelves: q.shelves, drawers: q.drawers, rail: !!q.rails }));
+  return { wardrobe, missing: Object.keys(AGENT).filter((name) => !known.has(AGENT[name])) };
+}
+
+function agentSections(s, given) {
+  const { min, max } = sectionCounts(s), n = given.length;
+  if (n < min || n > max) return { spec: s, problem: `ברוחב ${s.width} ס״מ אפשר ${min === max ? min : `${min} עד ${max}`} תאים.` };
+  const limit = (v, most) => Math.min(most, Math.max(0, Math.round(v) || 0));
+  const sections = given.map((q) => ({ width: 1, shelves: limit(q.shelves, 8), drawers: limit(q.drawers, 6), rails: q.rail ? 1 : 0 }));
+  const fixed = given.reduce((a, q) => a + (q.width_cm || 0), 0), open = given.filter((q) => !q.width_cm).length;
+  const rest = open ? (inner(s, n) - fixed) / open : 0;
+  const spec = fitSections({ ...s, sections: sections.map((q, i) => ({ ...q, width: given[i].width_cm || rest })) });
+  if (rest >= 0 && spec.sections.every(fits)) return { spec, problem: "" };
+  return { spec: fitSections({ ...s, sections }), problem: `רוחב תא צריך להיות בין ${SECTION[0]} ל-${SECTION[1]} ס״מ, ולכן התאים נשארו שווים ברוחב.` };
+}
+
+const CHOICES = { type: ["sliding", "hinged"], body: ["לבן", "אלון", "אגוז"], front: Object.keys(COLORS), mirror: [true, false], soft: [true, false] };
+// Every value stands alone: one impossible size does not cancel the rest of the sentence.
+export function agentChange(s, args, c) {
+  const problems = [], set = []; let spec = s;
+  for (const [name, key] of Object.entries(AGENT)) {
+    const v = args[name];
+    if (v === undefined || v === null) continue;
+    if (CHOICES[key] && !CHOICES[key].includes(v)) { problems.push(`${v} לא זמין. אפשר לבחור: ${CHOICES[key].join(", ")}.`); continue; }
+    if (key === "sections") {
+      const r = agentSections(spec, v);
+      if (r.problem) problems.push(r.problem);
+      if (r.spec === spec) continue;
+      spec = r.spec;
+    } else {
+      const r = change(spec, { [key]: DIMS[key] ? Math.round(v) : v }, c);
+      if (r.problem) { problems.push(r.problem); continue; }
+      if (key === "doors" && r.spec.doors !== v) problems.push(`לרוחב הזה מתאימות ${r.spec.doors} דלתות.`);
+      spec = r.spec;
+    }
+    set.push(key);
+  }
+  return { spec, set, problems };
+}

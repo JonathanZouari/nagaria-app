@@ -1,18 +1,15 @@
 """The customer's path against a real local database. Run `supabase start` first."""
 
-import json
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from app.customer import current_request
 from app.database import database
 from app.main import app
+from tests.conftest import URL, api, opened
 
-URL = "http://127.0.0.1:26421"  # fixed on purpose: tests must never reach a hosted project
 CONTACT = {
     "contact_name": "לקוח לדוגמה",
     "phone": "050-5550101",
@@ -20,33 +17,6 @@ CONTACT = {
     "floor": 3,
     "has_elevator": False,
 }
-api = TestClient(app)
-
-
-@pytest.fixture(scope="module")
-def local_keys():
-    status = subprocess.run(  # noqa: S602 - fixed command; Windows needs the shell
-        "supabase status -o json",  # noqa: S607
-        shell=True,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    ).stdout
-    keys = json.loads(status[status.index("{") :]) if "{" in status else {}
-    assert keys.get("API_URL") == URL, "Run `supabase start` first"
-    return keys
-
-
-@pytest.fixture(autouse=True)
-def environment(monkeypatch, local_keys):
-    monkeypatch.setenv("SUPABASE_URL", URL)
-    monkeypatch.setenv("SUPABASE_SECRET_KEY", local_keys["SECRET_KEY"])
-    monkeypatch.setenv("LINK_SECRET", "test-only")
-
-
-def opened():
-    code = api.post("/api/requests").json()["link_code"]
-    return {"Authorization": f"Bearer {code}"}, code.partition(".")[0]
 
 
 def patch(me, **change):
@@ -266,6 +236,8 @@ def test_the_public_key_reaches_nothing(local_keys):
         "quotes",
         "quote_lines",
         "request_events",
+        "conversations",
+        "messages",
     ]:
         assert httpx.get(f"{URL}/rest/v1/{table}", headers=headers).status_code == 401, table
     body = {"p_request": None, "p_contact": {}, "p_design": {}, "p_quote": {}}

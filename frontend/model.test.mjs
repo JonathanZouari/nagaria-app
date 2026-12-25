@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { limitsCm, toWardrobe } from "./api.js";
-import { START, T, inner, parse, apply, change, parts, price, setSectionCount, setSectionWidth, fitSections } from "./model.js";
+import { START, T, agentChange, agentState, inner, parse, apply, change, parts, price, setSectionCount, setSectionWidth, fitSections } from "./model.js";
 const c = JSON.parse(readFileSync(new URL("catalog.json", import.meta.url), "utf8"));
 const cases = [
   ["ארון הזזה, רוחב שני מטר, גובה שתיים ארבעים, עומק שישים, עם ארבע מגירות", { width: 200, height: 240, depth: 60, drawers: 4, type: "sliding" }],
@@ -47,4 +47,14 @@ assert.deepEqual(sent.body, { item_id: "body לבן", thickness_mm: 17 });
 assert.deepEqual(sent.hardware, { door: "hinged_door soft", drawer: "drawer soft", rail: "rail soft" });
 assert.equal(apply(START, parse("2.5 מגירות"), c).spec.sections[0].drawers, 3);
 assert.deepEqual(limitsCm({ limits_mm: { hinged: { width: [400, 4000], door_width: [300, 600] } } }), { hinged: { width: [40, 400], doorWidth: [30, 60] } });
+// The voice agent's changes.
+const a = agentChange(START, { width_cm: 500, height_cm: 250, front_color: "אלון" }, c);
+assert.deepEqual([a.spec.width, a.spec.height, a.spec.front, a.set, a.problems.length], [200, 250, "אלון", ["height", "front"], 1]);
+const three = [{ width_cm: 60, shelves: 2, drawers: 0, rail: true }, { shelves: 9, drawers: 3, rail: false }, { shelves: 0, drawers: 0, rail: true }];
+const b = agentChange(START, { width_cm: 270, sections: three }, c); ok(b.spec);
+assert.deepEqual(b.problems, []); assert.equal(b.spec.sections[0].width, 60); assert.equal(b.spec.sections[1].width, b.spec.sections[2].width); assert.equal(b.spec.sections[1].shelves, 8);
+assert.equal(agentChange(START, { sections: Array(9).fill(three[0]) }, c).spec, START);
+assert.deepEqual(agentChange(START, { front_color: "<b>שחור", type: "x" }, c).set, []);
+const narrow = agentChange(START, { sections: [{ ...three[0], width_cm: 10 }, three[1]] }, c); ok(narrow.spec); assert.equal(narrow.problems.length, 1);
+assert.deepEqual(agentState(START, new Set(["width", "type"])).missing, ["height_cm", "depth_cm", "doors", "body_color", "front_color", "mirror", "soft_close", "sections"]);
 console.log("ok", price(START, c).range, T);

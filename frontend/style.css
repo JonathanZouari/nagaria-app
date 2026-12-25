@@ -54,3 +54,6 @@ dialog{border:0;border-radius:var(--r);padding:24px;width:min(860px,calc(100vw -
 .fail:not(:empty){margin-top:12px;padding:10px 14px;border-radius:var(--r);background:var(--soft)}
 dialog .check{display:flex;align-items:center;gap:10px;min-height:46px}dialog .check input{width:22px;height:22px}
 #send label{display:block;margin-top:8px}#send .check{display:flex}
+.caption{position:absolute;inset-inline:16px;bottom:64px;margin-inline:auto;width:fit-content;max-width:min(640px,calc(100% - 32px));max-height:5.4em;overflow:hidden;display:flex;align-items:end;padding:10px 16px;border-radius:var(--r);background:#211d1ae6;color:#fff;font-size:20px;line-height:1.35;pointer-events:none}
+.incall{display:grid;gap:10px;margin-top:16px;padding:12px;border-radius:var(--r);background:var(--soft)}.said{font-size:19px}.said:empty{display:none}dialog h2:focus{outline:0}
+#notice p+p{margin-top:8px}dialog>.plain{margin-top:12px}#undo:disabled{opacity:.55}

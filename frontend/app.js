@@ -1,5 +1,6 @@
-import { START, T, DIMS, COLORS, parse, apply, change, doorsFor, fitSections, parts, price, sectionCounts, setSectionCount, setSectionWidth } from "./model.js";
-import { confirmDraft, getConfig, limitsCm, submitRequest } from "./api.js";
+import { START, T, DIMS, COLORS, parse, apply, change, doorsFor, fitSections, agentChange, agentState, parts, price, sectionCounts, setSectionCount, setSectionWidth } from "./model.js";
+import { askForCall, closeCall, getConfig, limitsCm, openCall, priceRange, saveDraft, saveMessage, submitRequest } from "./api.js";
+import { startCall } from "./voice.js";
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const esc = (t) => String(t).replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`), nis = (n) => n.toLocaleString("he-IL") + " ₪";
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("nagar-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("nagar-" + k, JSON.stringify(v)); } catch { /* private window: keep working without saving */ } } };
@@ -19,7 +20,7 @@ function route() {
   const at = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   pages.forEach((p) => { $(p).hidden = p !== at; });
   document.querySelectorAll(".top nav a").forEach((a) => (a.hash === "#" + at ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
-  scrollTo(0, 0); stopMic();
+  scrollTo(0, 0); stopMic(); if (at !== "plan") hangUp?.();
   if (at === "plan") showPlan();
   if (at === "workshop") paintBoard();
 }
@@ -43,7 +44,8 @@ let rec = null;
 function stopMic() { rec?.stop(); }
 document.querySelectorAll(".mic").forEach((b) => {
   b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
-  const form = b.closest("form"), input = form.querySelector("input"), hear = form.querySelector(".hear") ?? form.parentElement.querySelector(".hear"), agent = b.closest(".agent");
+  if (b.id === "talk") return; // the agent, below. The other one only writes down what was said.
+  const form = b.closest("form"), input = form.querySelector("input"), hear = form.querySelector(".hear") ?? form.parentElement.querySelector(".hear");
   b.onclick = () => {
     if (rec) return stopMic();
     if (!SR) { hear.textContent = "אין זיהוי דיבור בדפדפן הזה. אפשר לכתוב."; return; }
@@ -52,18 +54,17 @@ document.querySelectorAll(".mic").forEach((b) => {
     r.onresult = (e) => { heard = [...e.results].map((x) => x[0].transcript).join(""); input.value = heard; };
     r.onerror = (e) => { err = e.error; };
     r.onend = () => {
-      rec = null; b.setAttribute("aria-pressed", false); agent?.classList.remove("on");
+      rec = null; b.setAttribute("aria-pressed", false);
       hear.textContent = { "not-allowed": "אין גישה למיקרופון. אפשר לכתוב.", "service-not-allowed": "אין גישה למיקרופון. אפשר לכתוב.", "no-speech": "לא נשמע דיבור. נסו שוב.", network: "אין חיבור לשירות התמלול." }[err] ?? "";
-      if (heard && !err && agent) form.requestSubmit();
     };
-    try { r.start(); rec = r; b.setAttribute("aria-pressed", true); agent?.classList.add("on"); hear.textContent = "מקשיב…"; } catch { hear.textContent = "המיקרופון לא נפתח. אפשר לכתוב."; }
+    try { r.start(); rec = r; b.setAttribute("aria-pressed", true); hear.textContent = "מקשיב…"; } catch { hear.textContent = "המיקרופון לא נפתח. אפשר לכתוב."; }
   };
 });
 $("wave").innerHTML = Array.from({ length: 28 }, (_, i) => `<i style="animation-delay:${-((i * 37) % 70) / 100}s;height:${18 + ((i * 23) % 40)}%"></i>`).join("");
 
 // ---- planning
 let spec = change(fitSections(store.get("spec", START)), {}, catalog).spec, known = new Set(store.get("known", [])), pending = "", view = null, lib = null, sec = 0, peek = false;
-const say = (text, me = false) => { const p = document.createElement("p"); p.textContent = text; if (me) p.className = "me"; $("log").append(p); $("log").scrollTop = 1e6; };
+const say = (text, me = false) => { const p = document.createElement("p"); p.textContent = text; if (me) p.className = "me"; $("log").append(p); $("log").scrollTop = 1e6; return p; };
 function nextQuestion() {
   pending = ["width", "height", "depth"].find((k) => !known.has(k)) ?? "";
   if (pending) return `מה ה${DIMS[pending]}?`;
@@ -72,6 +73,7 @@ function nextQuestion() {
 }
 function hearText(text) {
   say(text, true);
+  if (call) { answered = true; call.type(text); keep("customer", text); return; }
   let p = parse(text, pending);
   if (p.handoff) {
     say({ call: "אעביר את הבקשה לנגר, כדי שיחזור אליכם. לחצו על הסיכום והשאירו פרטים.", unsupported: "כרגע אפשר לתכנן כאן ארונות הזזה ופתיחה. את הבקשה הזו אעביר לנגר.", discount: "אני לא יכול לאשר הנחה. אצרף את הבקשה, והנגר יחזור אליכם." }[p.handoff]); return;
@@ -82,7 +84,15 @@ function hearText(text) {
   update(r.spec);
   say([r.done.length ? `רשמתי: ${r.done.join(", ")}.` : r.problem ? "" : "לא הצלחתי להבין. אפשר לומר למשל: רוחב שני מטר.", r.problem, nextQuestion()].filter(Boolean).join(" "));
 }
-function update(s) { spec = s; store.set("spec", s); store.set("known", [...known]); sec = Math.min(sec, s.sections.length - 1); paintControls(); paintView(); }
+let past = [];
+function update(s, byAgent = false) {
+  if (JSON.stringify(s) !== JSON.stringify(spec)) past = [...past.slice(-19), spec];
+  $("undo").disabled = !past.length;
+  spec = s; store.set("spec", s); store.set("known", [...known]); sec = Math.min(sec, s.sections.length - 1); paintControls(); paintView();
+  if (!byAgent) tellAgent();
+  if (summaryOf && $("dlg").open && summaryOf !== s) openSummary(); // what is confirmed is always what is shown
+}
+$("undo").onclick = () => { const before = past.at(-1); past = past.slice(0, -1); const rest = past; update(before); past = rest; $("undo").disabled = !past.length; say(`השינוי בוטל. עכשיו: ${$("sum").textContent}.`); if ($("undo").disabled) $("planText").focus(); };
 
 const seg = (key, items) => `<div class="seg" data-key="${key}">${items.map(([v, t, on, c]) => `<button type="button" data-v="${v}" aria-pressed="${!!on}" ${c ? `class="sw" style="--c:${c}"` : ""}>${t}</button>`).join("")}</div>`;
 const HEX = { "לבן": "#f3f0ea", "אלון": "#d6ab77", "אגוז": "#67412a", "כחול": "#27505a" };
@@ -111,6 +121,7 @@ $("controls").addEventListener("click", (e) => {
   const b = e.target.closest("[data-v]"); if (!b) return;
   const key = b.parentElement.dataset.key, v = b.dataset.v;
   if (key === "sec") { sec = +v; return paintControls(); }
+  known.add(["count", "rail"].includes(key) ? "sections" : key);
   if (key === "count") {
     const { min, max } = sectionCounts(spec);
     if (+v < min) return tell("התאים יהיו רחבים מדי. אפשר להקטין את הרוחב או לבחור יותר תאים.");
@@ -159,35 +170,143 @@ const request = {
   get code() { try { return sessionStorage.getItem("nagar-code") ?? ""; } catch { return ""; } },
   set code(c) { try { sessionStorage.setItem("nagar-code", c); } catch { /* private window: a retry opens a new request */ } },
 };
+const remember = (c) => { request.code = c; };
+// ---- the voice conversation. The agent only asks; every change goes through the same checks as a button.
+let call = null, hangUp = null, conversation = "", turn = 0, noticed = false, keeping = Promise.resolve(), saving = Promise.resolve();
+const STATES = { connecting: "מתחברים…", listening: "הסוכן מקשיב", thinking: "הסוכן חושב…", speaking: "הסוכן מדבר" };
+function showState(name) {
+  $("callState").textContent = STATES[name] ?? ""; $("talk").setAttribute("aria-pressed", !!name);
+  $("talk").setAttribute("aria-label", name ? "סיום השיחה" : "שיחה קולית עם הסוכן");
+  $("wave").parentElement.classList.toggle("on", name === "listening" || name === "speaking");
+}
+function keep(role, text, position = ++turn) {
+  if (!text || !conversation) return;
+  const code = request.code, line = { conversation_id: conversation, role, text: text.slice(0, 4000), position }, save = () => saveMessage(code, line);
+  keeping = keeping.then(save).catch(save).catch((e) => console.error("Transcript line not saved:", e.code));
+}
+const stateText = () => `מצב הארון: ${JSON.stringify(agentState(spec, known))}`;
+let telling = 0;
+function tellAgent() { clearTimeout(telling); if (call) telling = setTimeout(() => call?.tell("הלקוח שינה בעצמו על המסך. " + stateText()), 600); }
+// An open dialog covers the conversation, so the agent's words, writing and ending the call are repeated inside it.
+function callPanel() {
+  const p = document.createElement("div"); p.className = "incall";
+  p.innerHTML = '<p class="said" role="status"></p><form class="say"><input type="text" autocomplete="off" aria-label="הודעה לסוכן" placeholder="אפשר גם לכתוב לסוכן"><button type="submit" class="send">שליחה</button></form><button type="button" class="plain">סיום השיחה הקולית</button>';
+  p.querySelector(".said").textContent = $("log").querySelector("p:last-child:not(.me)")?.textContent ?? "";
+  p.querySelector("form").onsubmit = (e) => { e.preventDefault(); const i = p.querySelector("input"), t = i.value.trim(); i.value = ""; if (t) hearText(t); };
+  p.querySelector(".plain").onclick = () => { hangUp?.(); $("dlg").querySelector("h2").focus(); };
+  return p;
+}
+
+const TOOLS = {
+  async update_wardrobe(args) {
+    const r = agentChange(spec, args, catalog);
+    r.set.forEach((k) => known.add(k)); if (known.has("sections")) known.add("drawers"); update(r.spec, true);
+    // One save at a time, always of the newest wardrobe.
+    const saved = saving = saving.then(() => saveDraft(spec, request.code, remember)).then(() => "", (e) => e.message);
+    const failed = await saved;
+    return { ...agentState(spec, known), problems: failed ? [...r.problems, failed] : r.problems };
+  },
+  show_summary() { openSummary(); return { summary: facts(spec), size: $("sum").textContent }; },
+  async confirm_summary() {
+    if ($("send") && $("dlg").open) return { next: "הסיכום כבר אושר. הלקוח ממלא פרטים בטופס שעל המסך" };
+    if (!$("yes") || !$("dlg").open) openSummary();
+    if (!answered) return { problems: ["הלקוח עוד לא אישר את הסיכום שעל המסך. הקריאו אותו, שאלו אם הכול נכון, וחכו לתשובה."] };
+    const done = await $("yes").onclick();
+    if (!done) return { problems: ["הסיכום השתנה. הציגו אותו שוב."] };
+    if (done.error) return { problems: [done.error] };
+    return { price: done.range ? `הערכה בלבד: ${done.range[0]} עד ${done.range[1]} שקלים. המחיר הסופי אחרי בדיקה ומדידה.` : "המחיר יגיע מהנגר אחרי שיבדוק את הארון.", next: "הלקוח ממלא פרטים בטופס שעל המסך" };
+  },
+  request_callback({ reason, summary }) { openCallback(reason, summary); return { next: "הלקוח כותב מספר טלפון בטופס שעל המסך, והנגר יחזור אליו" }; },
+};
+function openCallback(reason, summary) {
+  const box = $("dlg"); summaryOf = null;
+  box.innerHTML = '<h2 tabindex="-1">הנגר יחזור אליכם</h2><form id="back"><label>טלפון<input id="backTel" type="tel" required minlength="8" maxlength="20" pattern="[+]?[0-9][0-9 \\-]{7,18}" title="ספרות, רווחים ומקפים" autocomplete="tel"></label><div class="acts"><button type="submit" class="go">בקשת שיחה</button><button type="button" class="plain" id="no">חזרה לתכנון</button></div></form>';
+  if (!box.open) box.showModal();
+  $("no").onclick = () => box.close();
+  const form = $("back");
+  form.onsubmit = (e) => { e.preventDefault(); attempt(form.querySelector(".go"), async () => {
+    const code = await saveDraft(spec, request.code, remember);
+    await askForCall(code, { reason, phone: $("backTel").value, ...(summary && { summary: summary.slice(0, 1000) }) });
+    if (form.isConnected) box.close();
+    say("הבקשה נשמרה. הנגר יחזור אליכם בטלפון.");
+  }); };
+  if (call) box.append(callPanel());
+}
+async function talk() {
+  const stop = new AbortController(); hangUp = () => stop.abort(new DOMException("", "AbortError"));
+  showState("connecting");
+  try {
+    const code = await saveDraft(spec, request.code, remember);
+    stop.signal.throwIfAborted();
+    call = await startCall({
+      signal: stop.signal,
+      open: async (sdp) => { const r = await openCall(code, sdp); conversation = r.conversation_id; turn = 0; return r; },
+      on: {
+        state: showState,
+        caption: (text) => { $("caption").textContent = text; $("caption").hidden = !text; },
+        slot: () => { const p = say("", true); p.hidden = true; answered = true; return { p, at: ++turn }; },
+        heard: (text, slot) => { if (!text) return; const line = slot?.p ?? say("", true); line.textContent = text; line.hidden = false; keep("customer", text, slot?.at); },
+        said: (text) => { if (text) { say(text); keep("agent", text); document.querySelectorAll(".said").forEach((p) => { p.textContent = text; }); } },
+        tool: (name, args) => TOOLS[name](args),
+        ended: (message) => { call = null; hangUp = null; document.querySelector(".incall")?.remove(); showState(""); $("caption").hidden = true; if (message) say(message); closeCall(code).catch((e) => console.error("Hangup not confirmed:", e.code)); },
+      },
+    });
+    showState("listening"); call.tell(stateText());
+    if ($("log").querySelector(".me")) call.tell("הלקוח כבר התחיל לתכנן. בלי הצגה עצמית, רק השאלה הבאה."); else $("log").replaceChildren(); // the agent says its own hello
+    call.greet();
+  } catch (e) {
+    hangUp = null; showState("");
+    if (e.name !== "AbortError") $("callState").textContent = { NotAllowedError: "אין גישה למיקרופון. אפשר להמשיך בכתב.", NotFoundError: "לא נמצא מיקרופון. אפשר להמשיך בכתב." }[e.name] ?? e.message;
+  }
+}
+$("talk").onclick = () => {
+  if (hangUp) return hangUp(); // also while connecting
+  if (noticed) return talk();
+  const box = $("dlg");
+  box.innerHTML = '<h2 id="noticeTitle" tabindex="-1">לפני שמדברים</h2><div id="notice"><p>תדברו עם סוכן AI, לא עם אדם.</p><p>הקול עובר ל-OpenAI, שעשויה לשמור נתונים עד 30 יום כדי למנוע שימוש לרעה.</p><p>אצלנו השיחה נשמרת כטקסט בלבד, בלי הקלטה, ונמחקת 90 יום אחרי סגירת הבקשה.</p></div><div class="acts"><button type="button" class="go" id="agree">מתחילים לדבר</button><button type="button" class="plain" id="no">ממשיכים בכתב</button></div>';
+  box.showModal(); $("agree").setAttribute("aria-describedby", "notice"); $("noticeTitle").focus();
+  $("no").onclick = () => { box.close(); $("planText").focus(); };
+  $("agree").onclick = () => { noticed = true; box.close(); talk(); };
+};
+addEventListener("pagehide", () => hangUp?.());
 // ---- summary, then the backend checks and saves, then the customer sends
 const TAG = '<p class="warn">המחירים באבטיפוס סינתטיים, ואסור להציג אותם ללקוח אמיתי.</p>';
 const count = (n, one, many) => (n === 0 ? "" : n === 1 ? `, ${one}` : `, ${n} ${many}`);
-const facts = (s) => `${s.type === "sliding" ? "הזזה" : "פתיחה"}, ${s.doors} דלתות${s.mirror ? ", אחת מראה" : ""}. חזית ${s.front}, גוף ${s.body}. ${s.sections.map((q, i) => `תא ${i + 1}: ${Math.round(q.width)} ס״מ${count(q.drawers, "מגירה אחת", "מגירות")}${count(q.shelves, "מדף אחד", "מדפים")}${q.rails ? ", מוט תלייה" : ""}`).join(". ")}.`;
-$("finish").onclick = () => {
-  const s = spec, box = $("dlg");
-  box.innerHTML = `<h2>הכול נכון?</h2><div class="two"><div>${drawing(s)}</div><div><p>${facts(s)}</p><div id="after"><div class="acts"><button class="go" id="yes">המידות נכונות</button><button class="plain" id="no">חזרה לתיקון</button></div></div></div></div>`;
-  box.showModal(); $("no").onclick = () => box.close();
+const facts = (s) => esc(`${s.type === "sliding" ? "הזזה" : "פתיחה"}, ${s.doors} דלתות${s.mirror ? ", אחת מראה" : ""}. חזית ${s.front}, גוף ${s.body}. ${s.sections.map((q, i) => `תא ${i + 1}: ${Math.round(q.width)} ס״מ${count(q.drawers, "מגירה אחת", "מגירות")}${count(q.shelves, "מדף אחד", "מדפים")}${q.rails ? ", מוט תלייה" : ""}`).join(". ")}.`);
+let summaryOf = null, answered = false, typed = {}; // typed: a new summary must not lose the contact details
+$("dlg").addEventListener("close", () => { summaryOf = null; });
+function openSummary() {
+  const s = spec, box = $("dlg"); summaryOf = s; answered = false;
+  box.innerHTML = `<h2 tabindex="-1">הכול נכון?</h2><div class="two"><div>${drawing(s)}</div><div><p>${facts(s)}</p><div id="after"><div class="acts"><button class="go" id="yes">המידות נכונות</button><button class="plain" id="no">חזרה לתיקון</button></div></div></div></div>`;
+  if (!box.open) box.showModal();
+  box.querySelector("h2").focus();
+  $("no").onclick = () => box.close();
   $("yes").onclick = () => attempt($("yes"), async () => {
-    const after = $("after"), { code, range } = await confirmDraft(s, request.code, (c) => { request.code = c; });
-    if (!after.isConnected) return; // the customer went back and opened a newer summary
+    const after = $("after"), code = await saveDraft(s, request.code, remember), range = await priceRange(code);
+    if (!after.isConnected) return null; // the customer went back and opened a newer summary
     after.innerHTML = `${range ? `<p class="total" tabindex="-1">${range[0].toLocaleString("he-IL")} עד ${nis(range[1])}</p><p>הערכה בלבד. המחיר הסופי ייקבע אחרי בדיקה ומדידה.</p>` : '<p class="total" tabindex="-1">המחיר יגיע מהנגר</p><p>הנגר יבדוק את הארון ויחזור אליכם עם הצעה.</p>'}<form id="send"><label>שם<input id="who" required pattern=".*\\S.*" title="שם" maxlength="40" autocomplete="name"></label><label>טלפון<input id="tel" type="tel" required minlength="8" maxlength="20" pattern="[+]?[0-9][0-9 \\-]{7,18}" title="ספרות, רווחים ומקפים" autocomplete="tel"></label><label>עיר<input id="city" required pattern=".*\\S.*" title="שם העיר" maxlength="60" autocomplete="address-level2"></label><label>קומה<input id="floor" type="number" required min="-5" max="100"></label><label class="check"><input id="lift" type="checkbox"> יש מעלית בבניין</label><label>הערות, לא חובה<input id="notes" maxlength="1000"></label><div class="acts"><button type="submit" class="go">שליחה לנגר</button></div></form>`;
     after.querySelector(".total").focus();
     const form = $("send");
+    for (const i of form.querySelectorAll("input")) if (i.id in typed) i[i.type === "checkbox" ? "checked" : "value"] = typed[i.id];
+    form.oninput = ({ target: t }) => { typed = { ...typed, [t.id]: t.type === "checkbox" ? t.checked : t.value }; };
     form.onsubmit = (e) => { e.preventDefault(); attempt(form.querySelector(".go"), async () => {
       await submitRequest(code, { contact_name: $("who").value, phone: $("tel").value, city: $("city").value, floor: +$("floor").value, has_elevator: $("lift").checked, customer_notes: $("notes").value });
-      request.code = "";
+      hangUp?.(); request.code = ""; summaryOf = null; typed = {};
       if (!form.isConnected) return say("הבקשה הקודמת נשלחה לנגר.");
       box.innerHTML = '<h2 id="sent" tabindex="-1">הבקשה נשלחה לנגר</h2><p>הנגר יבדוק את הארון ויחזור אליכם בטלפון.</p><div class="acts"><button type="button" class="go" id="shut">סגירה</button></div>';
       $("sent").focus(); $("shut").onclick = () => box.close();
     }); };
+    return { range };
   });
-};
+  if (call) box.append(callPanel());
+}
+$("finish").onclick = openSummary;
 // Runs a call to the backend: no double clicks, and a failure is shown next to the button so it can be tried again.
 async function attempt(button, work) {
   const acts = button.closest(".acts"), note = acts.nextElementSibling ?? acts.insertAdjacentElement("afterend", Object.assign(document.createElement("p"), { className: "fail" }));
   note.setAttribute("role", "status"); note.textContent = "שומרים…"; button.disabled = true;
-  try { await work(); }
-  catch (e) { note.textContent = e.message; button.disabled = false; button.focus(); }
+  try { return await work(); }
+  catch (e) { note.textContent = e.message; button.disabled = false; button.focus(); return { error: e.message }; }
 }
 
 // ---- workshop board

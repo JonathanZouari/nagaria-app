@@ -45,10 +45,11 @@
 <main id="plan" class="page plan" aria-label="תכנון ארון" hidden>
   <h1 class="vh">תכנון ארון</h1>
   <section class="view"><div class="bar" role="group" aria-label="תצוגה"><button type="button" id="v3d" aria-pressed="true">תלת-ממד</button><button type="button" id="v2d" aria-pressed="false">שרטוט</button><button type="button" id="open" aria-pressed="false">להציץ פנימה</button></div>
-    <div class="gl" id="planGl"></div><div id="sheet" class="sheet" hidden></div><p class="sum" id="sum"></p></section>
+    <div class="gl" id="planGl"></div><div id="sheet" class="sheet" hidden></div><p class="caption" id="caption" aria-hidden="true" hidden></p><p class="sum" id="sum"></p></section>
   <aside class="panel">
     <div class="agent"><div class="wave" id="wave" aria-hidden="true"></div><div id="log" class="log" role="log"></div>
-      <form class="say" id="planForm"><button type="button" class="mic" aria-pressed="false" aria-label="דיבור"></button><input id="planText" type="text" autocomplete="off" aria-label="הודעה לסוכן" placeholder="למשל: גובה שתיים ארבעים"><button type="submit" class="send">שליחה</button></form><p class="hear" role="status"></p></div>
+      <form class="say" id="planForm"><button type="button" class="mic" id="talk" aria-pressed="false" aria-label="שיחה קולית עם הסוכן"></button><input id="planText" type="text" autocomplete="off" aria-label="הודעה לסוכן" placeholder="למשל: גובה שתיים ארבעים"><button type="submit" class="send">שליחה</button></form><p class="hear" id="callState" role="status"></p></div>
+    <button type="button" class="plain" id="undo" disabled>ביטול השינוי האחרון</button>
     <div id="controls" class="controls"></div>
     <button type="button" class="go wide" id="finish">סיכום והערכת מחיר</button>
   </aside>

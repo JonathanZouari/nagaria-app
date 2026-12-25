@@ -27,11 +27,12 @@ def changed_meanwhile() -> ApiError:
     return ApiError(409, "changed_meanwhile", "הארון השתנה בינתיים. בדקו אותו ונסו שוב")
 
 
+Phone = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\+?[0-9][0-9 -]{7,18}$")]
+
+
 class Contact(Strict):
     contact_name: Text(40)
-    phone: Annotated[
-        str, StringConstraints(strip_whitespace=True, pattern=r"^\+?[0-9][0-9 -]{7,18}$")
-    ]
+    phone: Phone
     city: Text(60)
     floor: int = Field(ge=-5, le=100)
     has_elevator: bool
@@ -46,7 +47,7 @@ class Contact(Strict):
 def current_request(authorization: Annotated[str, Header()] = "") -> dict:
     code = authorization.removeprefix("Bearer ")
     if request_id := links.request_id(code):
-        fields = "id,status,draft_design,link_version,last_activity_at"
+        fields = "id,status,draft_design,link_version,last_activity_at,needs_call_reason"
         rows = database().table("requests").select(fields).eq("id", request_id).execute().data
         if rows and links.opens(code, request_id, rows[0]["link_version"]):
             return rows[0]

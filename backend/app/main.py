@@ -2,16 +2,27 @@
 
 import logging
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Response
 
-from app import customer, errors
+from app import customer, errors, retention, voice
 
 logger = logging.getLogger("uvicorn.error")
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    with retention.daily():
+        yield
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 errors.install(app)
 app.include_router(customer.router)
+app.include_router(voice.router)
 
 
 def database_status() -> str:
