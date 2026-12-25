@@ -35,6 +35,12 @@ class Quote(Frozen):
     customer_range: tuple[int, int]
 
 
+class Totals(Frozen):
+    subtotal: Decimal
+    vat: Decimal
+    total: Decimal
+
+
 def _money(value: Decimal) -> Decimal:
     return value.quantize(CENT, ROUND_HALF_UP)
 
@@ -103,6 +109,24 @@ def _lines(w: Wardrobe, catalog: dict[str, CatalogItem], settings: Settings) -> 
     ]
 
 
+def totals(
+    cost: Decimal, markup_rate: Decimal, vat_rate: Decimal, discount: Discount | None = None
+) -> Totals:
+    """Markup, then discount, then VAT."""
+    marked_up = cost * (1 + markup_rate)
+    if discount is None:
+        off = Decimal(0)
+    elif discount.type == "amount":
+        off = discount.value
+    else:
+        off = marked_up * discount.value / 100
+    if off > marked_up:
+        raise ValueError("the discount is larger than the price")
+    subtotal = _money(marked_up - off)
+    vat = _money(subtotal * vat_rate)
+    return Totals(subtotal=subtotal, vat=vat, total=subtotal + vat)
+
+
 def price(
     w: Wardrobe,
     catalog: dict[str, CatalogItem],
@@ -114,26 +138,15 @@ def price(
         raise ValueError(f"cannot price: {', '.join(p.field for p in found)}")
     lines = _lines(w, catalog, settings)
     cost = sum(line.amount for line in lines)
-    marked_up = cost * (1 + settings.markup_rate)
-    if discount is None:
-        off = Decimal(0)
-    elif discount.type == "amount":
-        off = discount.value
-    else:
-        off = marked_up * discount.value / 100
-    if off > marked_up:
-        raise ValueError("the discount is larger than the price")
-    subtotal = _money(marked_up - off)
-    vat = _money(subtotal * settings.vat_rate)
-    total = subtotal + vat
+    result = totals(cost, settings.markup_rate, settings.vat_rate, discount)
     return Quote(
         lines=lines,
         cost=cost,
-        subtotal=subtotal,
-        vat=vat,
-        total=total,
+        subtotal=result.subtotal,
+        vat=result.vat,
+        total=result.total,
         customer_range=(
-            _hundreds(total * (1 - settings.range_rate)),
-            _hundreds(total * (1 + settings.range_rate)),
+            _hundreds(result.total * (1 - settings.range_rate)),
+            _hundreds(result.total * (1 + settings.range_rate)),
         ),
     )
