@@ -1,0 +1,43 @@
+"""API for the workshop site. For now it only reports whether it is healthy."""
+
+import logging
+import os
+
+import httpx
+from fastapi import FastAPI, Response
+
+logger = logging.getLogger("uvicorn.error")
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def database_status() -> str:
+    url, key = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SECRET_KEY")
+    if not url and not key:
+        return "not_configured"
+    if not url or not key:
+        logger.error("Set both SUPABASE_URL and SUPABASE_SECRET_KEY")
+        return "unavailable"
+    try:
+        reply = httpx.get(
+            f"{url.rstrip('/')}/rest/v1/", headers={"apikey": key}, timeout=3
+        )
+    except (httpx.HTTPError, httpx.InvalidURL) as error:
+        logger.error("Supabase check failed: %s", type(error).__name__)
+        return "unavailable"
+    if not reply.is_success:
+        logger.error("Supabase check returned HTTP %s", reply.status_code)
+        return "unavailable"
+    return "ok"
+
+
+@app.get("/api/health")
+def health(response: Response) -> dict[str, str]:
+    database = database_status()
+    if database == "unavailable":
+        response.status_code = 503
+    return {
+        "status": "error" if database == "unavailable" else "ok",
+        "database": database,
+        "environment": os.getenv("RAILWAY_ENVIRONMENT_NAME", "local"),
+        "commit": os.getenv("RAILWAY_GIT_COMMIT_SHA", "unknown")[:7],
+    }
