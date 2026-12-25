@@ -1,0 +1,191 @@
+import { START, DIMS, COLORS, parse, apply, change, doorsFor, parts, price, setSectionCount, setSectionWidth } from "./model.js";
+const $ = (id) => document.getElementById(id), root = document.documentElement;
+const esc = (t) => String(t).replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`), nis = (n) => n.toLocaleString("he-IL") + " ₪";
+const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("nagar-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("nagar-" + k, JSON.stringify(v)); } catch { /* private window: keep working without saving */ } } };
+const catalog = await (await fetch("catalog.json")).json();
+const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+if (still) root.classList.add("still");
+
+// ---- light by default, dark by button
+function mode(m) { root.dataset.mode = m; $("mode").setAttribute("aria-label", m === "dark" ? "מעבר למצב בהיר" : "מעבר למצב כהה"); store.set("mode", m); }
+mode(store.get("mode", "light"));
+$("mode").onclick = () => mode(root.dataset.mode === "dark" ? "light" : "dark");
+
+// ---- pages
+const pages = ["home", "plan", "workshop"];
+function route() {
+  const at = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  pages.forEach((p) => { $(p).hidden = p !== at; });
+  document.querySelectorAll(".top nav a").forEach((a) => (a.hash === "#" + at ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  scrollTo(0, 0); stopMic();
+  if (at === "plan") showPlan();
+  if (at === "workshop") paintBoard();
+}
+
+// ---- drawing: the same parts as the 3D view, seen from the front
+export function drawing(s, dims = true) {
+  const pad = dims ? 26 : 2, W = s.width, H = s.height, x0 = pad, y0 = 4;
+  const rects = parts(s).filter((p) => !/^(back|door|track)/.test(p.group) && !/\d[lrbf]$/.test(p.name)).map((p) => {
+    const [w, h] = [p.size[0] * 100, p.size[1] * 100];
+    return `<rect class="${p.mat === "gold" ? "gold" : ""}" x="${(x0 + W / 2 + p.pos[0] * 100 - w / 2).toFixed(1)}" y="${(y0 + H - p.pos[1] * 100 - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>`;
+  }).join("");
+  let x = x0 + W - 1.8;
+  const secs = dims ? s.sections.map((q) => { const m = x - q.width / 2; x -= q.width + 1.8; return `<text x="${m}" y="${y0 + H + 12}">${Math.round(q.width)}</text>`; }).join("") : "";
+  const d = dims ? `${secs}<path d="M${x0} ${y0 + H + 19}h${W}M${x0} ${y0 + H + 15}v8M${x0 + W} ${y0 + H + 15}v8M${x0 - 8} ${y0}v${H}M${x0 - 12} ${y0}h8M${x0 - 12} ${y0 + H}h8"/><text x="${x0 + W / 2}" y="${y0 + H + 31}" style="font-size:12px;font-weight:700">${W}</text><text x="0" y="0" transform="translate(${x0 - 13} ${y0 + H / 2}) rotate(-90)" style="font-size:12px;font-weight:700">${H}</text>` : "";
+  return `<svg class="draw" direction="ltr" viewBox="0 0 ${W + pad + 4} ${H + (dims ? 40 : 8)}" role="img" aria-label="שרטוט חזית, רוחב ${W} וגובה ${H} סנטימטר">${rects}${d}</svg>`;
+}
+
+// ---- speech to text, one microphone at a time
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function stopMic() { rec?.stop(); }
+document.querySelectorAll(".mic").forEach((b) => {
+  b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
+  const form = b.closest("form"), input = form.querySelector("input"), hear = form.querySelector(".hear") ?? form.parentElement.querySelector(".hear"), agent = b.closest(".agent");
+  b.onclick = () => {
+    if (rec) return stopMic();
+    if (!SR) { hear.textContent = "אין זיהוי דיבור בדפדפן הזה. אפשר לכתוב."; return; }
+    const r = new SR(); let err = "", heard = "";
+    r.lang = "he-IL"; r.interimResults = true;
+    r.onresult = (e) => { heard = [...e.results].map((x) => x[0].transcript).join(""); input.value = heard; };
+    r.onerror = (e) => { err = e.error; };
+    r.onend = () => {
+      rec = null; b.setAttribute("aria-pressed", false); agent?.classList.remove("on");
+      hear.textContent = { "not-allowed": "אין גישה למיקרופון. אפשר לכתוב.", "service-not-allowed": "אין גישה למיקרופון. אפשר לכתוב.", "no-speech": "לא נשמע דיבור. נסו שוב.", network: "אין חיבור לשירות התמלול." }[err] ?? "";
+      if (heard && !err && agent) form.requestSubmit();
+    };
+    try { r.start(); rec = r; b.setAttribute("aria-pressed", true); agent?.classList.add("on"); hear.textContent = "מקשיב…"; } catch { hear.textContent = "המיקרופון לא נפתח. אפשר לכתוב."; }
+  };
+});
+$("wave").innerHTML = Array.from({ length: 28 }, (_, i) => `<i style="animation-delay:${-((i * 37) % 70) / 100}s;height:${18 + ((i * 23) % 40)}%"></i>`).join("");
+
+// ---- planning
+let spec = store.get("spec", START), known = new Set(store.get("known", [])), pending = "", view = null, lib = null, sec = 0, peek = false;
+const say = (text, me = false) => { const p = document.createElement("p"); p.textContent = text; if (me) p.className = "me"; $("log").append(p); $("log").scrollTop = 1e6; };
+function nextQuestion() {
+  pending = ["width", "height", "depth"].find((k) => !known.has(k)) ?? "";
+  if (pending) return `מה ה${DIMS[pending]}?`;
+  if (!known.has("drawers")) return "כמה מגירות תרצו?";
+  return "יש לי את כל המידות. אפשר לשנות עוד משהו, או לעבור לסיכום.";
+}
+function hearText(text) {
+  say(text, true);
+  let p = parse(text, pending);
+  if (p.handoff) {
+    say({ call: "אעביר את הבקשה לנגר, כדי שיחזור אליכם. לחצו על הסיכום והשאירו פרטים.", unsupported: "כרגע אפשר לתכנן כאן ארונות הזזה ופתיחה. את הבקשה הזו אעביר לנגר.", discount: "אני לא יכול לאשר הנחה. אצרף את הבקשה, והנגר יחזור אליכם." }[p.handoff]); return;
+  }
+  const only = text.trim().match(/^\d$/); if (!pending && !known.has("drawers") && only) p = { drawers: +only[0] };
+  const r = apply(spec, p, catalog);
+  Object.keys(p).forEach((k) => { if (!(k in DIMS) || r.spec[k] === p[k]) known.add(k); });
+  update(r.spec);
+  say([r.done.length ? `רשמתי: ${r.done.join(", ")}.` : r.problem ? "" : "לא הצלחתי להבין. אפשר לומר למשל: רוחב שני מטר.", r.problem, nextQuestion()].filter(Boolean).join(" "));
+}
+function update(s) { spec = s; store.set("spec", s); store.set("known", [...known]); sec = Math.min(sec, s.sections.length - 1); paintControls(); paintView(); }
+
+const seg = (key, items) => `<div class="seg" data-key="${key}">${items.map(([v, t, on, c]) => `<button type="button" data-v="${v}" aria-pressed="${!!on}" ${c ? `class="sw" style="--c:${c}"` : ""}>${t}</button>`).join("")}</div>`;
+const HEX = { "לבן": "#f3f0ea", "אלון": "#d6ab77", "אגוז": "#67412a", "כחול": "#27505a" };
+function paintControls() {
+  const q = spec.sections[sec], d = doorsFor(spec, catalog), focus = document.activeElement?.id;
+  $("controls").innerHTML = `<div class="row">${Object.entries(DIMS).map(([k, t]) => `<label>${t}<input id="c-${k}" type="number" inputmode="numeric" data-dim="${k}" value="${spec[k]}"></label>`).join("")}</div>
+  ${seg("type", [["sliding", "הזזה", spec.type === "sliding"], ["hinged", "פתיחה", spec.type === "hinged"]])}
+  <div><b>דלתות</b>${seg("doors", Array.from({ length: d.max - d.min + 1 }, (_, i) => [d.min + i, d.min + i, spec.doors === d.min + i]))}</div>
+  <div><b>חזית</b>${seg("front", Object.keys(COLORS).map((c) => [c, c, spec.front === c, HEX[c]]))}</div>
+  <div>${seg("mirror", [["1", "עם דלת מראה", spec.mirror], ["", "בלי מראה", !spec.mirror]])}</div>
+  <div><b>גוף הארון</b>${seg("body", ["לבן", "אלון", "אגוז"].map((c) => [c, c, spec.body === c, HEX[c]]))}</div>
+  <div><b>כמה תאים</b>${seg("count", [1, 2, 3, 4].map((n) => [n, n, spec.sections.length === n]))}</div>
+  <div><b>תא לעריכה, מימין לשמאל</b>${seg("sec", spec.sections.map((_, i) => [i, `תא ${i + 1}`, i === sec]))}</div>
+  <div class="row">${[["width", "רוחב התא"], ["drawers", "מגירות"], ["shelves", "מדפים"]].map(([k, t]) => `<label>${t}<input id="s-${k}" type="number" min="0" inputmode="numeric" data-sec="${k}" value="${Math.round(q[k])}"></label>`).join("")}</div>
+  ${seg("rail", [["1", "עם מוט תלייה", q.rails], ["", "בלי מוט", !q.rails]])}`;
+  if (focus) $(focus)?.focus();
+}
+const tell = (problem) => { if (problem) say(problem); };
+$("controls").addEventListener("change", (e) => {
+  const { dim, sec: k } = e.target.dataset, v = Math.round(+e.target.value);
+  if (dim) { const r = change(spec, { [dim]: v }, catalog); if (!r.problem) known.add(dim); tell(r.problem); update(r.spec); }
+  else if (k === "width") { const r = setSectionWidth(spec, sec, v); if (r === spec) tell("הרוחב הזה לא משאיר מקום לשאר התאים."); update(r); }
+  else if (k) { known.add(k); const n = Math.min(k === "drawers" ? 6 : 8, Math.max(0, v || 0)); update({ ...spec, sections: spec.sections.map((x, i) => (i === sec ? { ...x, [k]: n } : x)) }); }
+});
+$("controls").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-v]"); if (!b) return;
+  const key = b.parentElement.dataset.key, v = b.dataset.v;
+  if (key === "sec") { sec = +v; return paintControls(); }
+  if (key === "count") {
+    if (spec.width / +v < 28) return tell("התאים יהיו צרים מדי. אפשר להגדיל את הרוחב או לבחור פחות תאים.");
+    return update(setSectionCount(spec, +v));
+  }
+  if (key === "rail") return update({ ...spec, sections: spec.sections.map((x, i) => (i === sec ? { ...x, rails: v ? 1 : 0 } : x)) });
+  const r = change(spec, { [key]: key === "doors" ? +v : key === "mirror" ? !!v : v }, catalog); tell(r.problem); update(r.spec);
+});
+function paintView() {
+  $("sum").textContent = `${spec.type === "sliding" ? "ארון הזזה" : "ארון פתיחה"} ${spec.width} × ${spec.height} × ${spec.depth} ס״מ`;
+  $("sheet").innerHTML = drawing(spec);
+  if (!view) return;
+  const m = lib.build(spec); m.children.forEach((g) => { if (/^door/.test(g.name)) g.visible = !peek; });
+  view.setModel(m); frame();
+}
+function frame() {
+  if (!view?.w || !view.model) return;
+  const box = new lib.THREE.Box3().setFromObject(view.model), old = view.camera.position.clone().sub(view.controls.target);
+  const dir = old.lengthSq() > 0.01 ? old : new lib.THREE.Vector3(0.62, 0.22, 1), f = view.fit(box, dir, undefined, 1.25);
+  view.controls.target.copy(f.center); view.camera.position.copy(f.center).addScaledVector(f.dir, f.dist); view.controls.update(); view.dirty = true;
+}
+async function showPlan() {
+  if (!$("log").children.length) say(`שלום, אני סוכן AI של הנגרייה. ${known.size ? "אפשר להמשיך מהמקום שעצרנו." : ""} ${nextQuestion()}`.replace(/ +/g, " "));
+  paintControls(); paintView();
+  if (view) return;
+  try { lib ??= await import("./viewer.js"); view = new lib.View($("planGl"), { orbit: true }); view.onResize = frame; paintView(); }
+  catch (e) { console.error("3D view failed:", e); show2d(true); }
+}
+const show2d = (on) => { $("sheet").hidden = !on; $("planGl").hidden = on; $("open").hidden = on; $("v2d").setAttribute("aria-pressed", on); $("v3d").setAttribute("aria-pressed", !on); };
+$("v2d").onclick = () => show2d(true); $("v3d").onclick = () => show2d(false);
+$("open").onclick = () => { peek = !peek; $("open").setAttribute("aria-pressed", peek); paintView(); };
+$("planForm").onsubmit = (e) => { e.preventDefault(); const t = $("planText").value.trim(); if (!t) return; $("planText").value = ""; hearText(t); };
+$("startForm").onsubmit = (e) => {
+  e.preventDefault(); stopMic();
+  const text = $("startText").value.trim(), sizes = [["sW", "width"], ["sH", "height"], ["sD", "depth"]].filter(([id]) => $(id).value);
+  spec = START; known = new Set(); $("log").replaceChildren(); say("שלום, אני סוכן AI של הנגרייה.");
+  for (const [id, k] of sizes) { const r = change(spec, { [k]: Math.round(+$(id).value) }, catalog); if (r.problem) say(r.problem); else { known.add(k); spec = r.spec; } }
+  if (text) hearText(text); else { update(spec); say(nextQuestion()); }
+  e.target.reset(); location.hash = "plan";
+};
+
+// ---- summary, then a price range, then the workshop
+const TAG = '<p class="warn">המחירים באבטיפוס סינתטיים, ואסור להציג אותם ללקוח אמיתי.</p>';
+const count = (n, one, many) => (n === 0 ? "" : n === 1 ? `, ${one}` : `, ${n} ${many}`);
+const facts = (s) => `${s.type === "sliding" ? "הזזה" : "פתיחה"}, ${s.doors} דלתות${s.mirror ? ", אחת מראה" : ""}. חזית ${s.front}, גוף ${s.body}. ${s.sections.map((q, i) => `תא ${i + 1}: ${Math.round(q.width)} ס״מ${count(q.drawers, "מגירה אחת", "מגירות")}${count(q.shelves, "מדף אחד", "מדפים")}${q.rails ? ", מוט תלייה" : ""}`).join(". ")}.`;
+$("finish").onclick = () => {
+  const s = spec, box = $("dlg");
+  box.innerHTML = `<h2>הכול נכון?</h2><div class="two"><div>${drawing(s)}</div><div><p>${facts(s)}</p><div id="after"><div class="acts"><button class="go" id="yes">המידות נכונות</button><button class="plain" id="no">חזרה לתיקון</button></div></div></div></div>`;
+  box.showModal(); $("no").onclick = () => box.close();
+  $("yes").onclick = () => {
+    const [lo, hi] = price(s, catalog).range;
+    $("after").innerHTML = `<p class="total">${lo.toLocaleString("he-IL")} עד ${nis(hi)}</p><p>הערכה בלבד. המחיר הסופי ייקבע אחרי בדיקה ומדידה.</p>${TAG}<form id="send"><label>שם<input id="who" required maxlength="40"></label><label>טלפון<input id="tel" type="tel" required maxlength="20"></label><p class="note">באבטיפוס הפרטים נשמרים רק בדפדפן הזה.</p><div class="acts"><button class="go">שליחה לנגר</button></div></form>`;
+    $("send").onsubmit = (e) => { e.preventDefault(); save([{ id: "R" + Date.now(), name: $("who").value.trim(), tel: $("tel").value.trim(), spec: s, stage: 0, at: Date.now() }, ...cards()]); box.close(); location.hash = "workshop"; };
+  };
+};
+
+// ---- workshop board
+const STAGES = ["ממתין לנגר", "הצעה נשלחה", "אושר ונמדד", "בייצור", "מוכן להתקנה"], NEXT = ["אישור ושליחת הצעה", "הלקוח אישר והמידות אומתו", "להתחיל ייצור", "הארון מוכן", ""];
+const seed = () => [["SYN-01", {}, 0, 3], ["SYN-02", { width: 270, height: 250, doors: 3, front: "אלון" }, 0, 26], ["SYN-07", { width: 160, height: 220, mirror: false, front: "לבן" }, 0, 5], ["SYN-05", { width: 320, height: 260, depth: 65, doors: 4, front: "כחול", mirror: false }, 1, 30], ["SYN-04", { type: "hinged", width: 180, height: 275, doors: 4, mirror: false, front: "אלון" }, 1, 52], ["SYN-08", { type: "hinged", width: 240, doors: 6, front: "אגוז" }, 2, 96], ["SYN-10", { width: 220, height: 260, depth: 65 }, 3, 200]]
+  .map(([id, part, stage, h]) => ({ id, name: "לקוח לדוגמה " + id.slice(-2), tel: "", spec: change(START, part, catalog).spec, stage, at: Date.now() - h * 36e5 }));
+let list = store.get("cards", null);
+const cards = () => (list ??= seed()), save = (c) => { list = c; store.set("cards", c); };
+const ago = (t) => { const h = Math.round((Date.now() - t) / 36e5); return h < 1 ? "עכשיו" : h === 1 ? "לפני שעה" : h < 24 ? `לפני ${h} שעות` : h < 48 ? "אתמול" : `לפני ${Math.round(h / 24)} ימים`; };
+const totalOf = (lines) => Math.round(lines.reduce((a, [, v]) => a + v, 0) * (1 + catalog.markupRate) * (1 + catalog.vatRate));
+const linesOf = (c) => c.lines ?? price(c.spec, catalog).lines;
+function paintBoard() {
+  $("board").innerHTML = STAGES.map((s, i) => { const mine = cards().filter((c) => c.stage === i).sort((a, b) => a.at - b.at);
+    return `<section class="col"><h2>${s}<span>${mine.length}</span></h2>${mine.map((c) => `<button type="button" class="card" data-id="${esc(c.id)}">${drawing(c.spec, false)}<b>${esc(c.name)}</b><span>${c.spec.type === "sliding" ? "הזזה" : "פתיחה"} ${c.spec.width} × ${c.spec.height}</span><span class="${i === 0 && Date.now() - c.at > 864e5 ? "late" : ""}">${ago(c.at)}</span></button>`).join("")}</section>`; }).join("");
+}
+$("board").onclick = (e) => {
+  const id = e.target.closest(".card")?.dataset.id, c = cards().find((x) => x.id === id); if (!c) return;
+  const box = $("dlg"), base = price(c.spec, catalog).lines; let lines = linesOf(c);
+  box.innerHTML = `<h2>${esc(c.name)}</h2><div class="two"><div>${drawing(c.spec)}<p>${facts(c.spec)}</p>${c.tel ? `<p>טלפון: <bdi>${esc(c.tel)}</bdi></p>` : ""}</div><div><div class="lines">${lines.map(([n, v], i) => `<label>${n}<input type="number" min="0" id="l${i}" data-i="${i}" value="${v}" title="חושב: ${base[i][1]}" ${c.stage ? "disabled" : ""}></label>`).join("")}</div><p class="total" id="tot">${nis(totalOf(lines))}</p><p class="note">כולל רווח ${catalog.markupRate * 100}% ומע״מ ${catalog.vatRate * 100}%. ${c.stage ? "ההצעה נשלחה, ולכן המחיר נעול." : "אפשר לתקן כל שורה."}</p>${TAG}</div></div><div class="acts">${NEXT[c.stage] ? `<button class="go" id="fwd">${NEXT[c.stage]}</button>` : ""}<button class="plain" id="shut">סגירה</button></div>`;
+  box.showModal();
+  box.querySelector(".lines").oninput = (ev) => { lines = lines.map((l, i) => (i === +ev.target.dataset.i ? [l[0], Math.max(0, +ev.target.value || 0)] : l)); $("tot").textContent = nis(totalOf(lines)); };
+  $("shut").onclick = () => box.close();
+  if ($("fwd")) $("fwd").onclick = () => { save(cards().map((x) => (x.id === id ? { ...x, lines, stage: x.stage + 1 } : x))); box.close(); paintBoard(); };
+};
+
+addEventListener("hashchange", route); route();
+import("./home.js").then((m) => m.startHome($("stage"), $("scroller"), still)).catch((e) => console.error("3D scene failed:", e));

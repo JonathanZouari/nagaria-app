@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-mode="light">
+<head>
+<meta charset="utf-8">
+<title>אבטיפוס הנגרייה</title>
+<meta name="claude:search" content="Hebrew right-to-left prototype of a carpentry web app. The home page shows a realistic 3D wardrobe that comes apart and closes again as you scroll. A planning screen builds a wardrobe in 3D from spoken or typed Hebrew or from size fields, and a workshop board shows requests in columns. White, walnut and gold, with a dark mode button.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="top">
+  <a class="name" href="#home">הנגרייה</a>
+  <nav aria-label="ראשי"><a href="#home">דף הבית</a><a href="#plan">תכנון ארון</a><a href="#workshop">מסך הנגר</a></nav>
+  <button id="mode" type="button" aria-label="מעבר למצב כהה"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</header>
+
+<main id="home" class="page">
+  <section class="scroller" id="scroller">
+    <div class="stage" id="stage">
+      <img class="poster" src="poster.webp" alt="ארון הזזה לבן עם דלת אגוז ודלת מראה">
+      <div class="gl" aria-hidden="true"></div><div class="tags" aria-hidden="true"></div>
+      <div class="hero">
+        <h1>הארון שלכם, בדיוק במידה</h1>
+        <p>ספרו מה אתם צריכים, או כתבו מידות. הארון נבנה מולכם בתלת-ממד.</p>
+        <form class="talk" id="startForm">
+          <div class="say"><button type="button" class="mic" aria-pressed="false" aria-label="דיבור"></button><input id="startText" autocomplete="off" aria-label="איזה ארון תרצו" placeholder="ארון הזזה, שני מטר, ארבע מגירות"></div>
+          <div class="sizes"><label>רוחב<input id="sW" type="number" inputmode="numeric" placeholder="200"></label><label>גובה<input id="sH" type="number" inputmode="numeric" placeholder="240"></label><label>עומק<input id="sD" type="number" inputmode="numeric" placeholder="60"></label><span>ס״מ</span></div>
+          <button class="go">בנו לי את הארון</button><p class="hear" role="status"></p>
+        </form>
+      </div>
+      <button id="apart" type="button" class="plain">פירוק והרכבה</button>
+    </div>
+  </section>
+  <section class="band"><h2>איך זה עובד</h2>
+    <ol class="steps"><li><h3>מתארים</h3><p>בדיבור, בכתיבה או במידות. הסוכן שואל רק על מה שחסר.</p></li><li><h3>רואים</h3><p>כל שינוי מופיע מיד בארון ובשרטוט עם המידות.</p></li><li><h3>מקבלים הצעה</h3><p>הנגר בודק את התכנון, מאשר מחיר ומגיע למדוד לפני הייצור.</p></li></ol></section>
+  <section class="band tint"><h2>עבודות</h2><p class="note">כאן יופיעו תמונות אמיתיות של הנגר. בינתיים אלה הדמיות מחשב, ולא עבודות שבוצעו.</p>
+    <div class="works"><figure><img src="work1.webp" alt="" loading="lazy"><figcaption>פסי עץ אלון</figcaption></figure><figure><img src="work2.webp" alt="" loading="lazy"><figcaption>דלתות פתיחה עם מסגרת</figcaption></figure><figure><img src="work3.webp" alt="" loading="lazy"><figcaption>צבע עמוק</figcaption></figure></div></section>
+  <section class="band who"><div><h2>מי הנגר</h2><p>מקום לסיפור של הנגר במילים שלו: כמה זמן בתחום, מה חשוב לו בכל ארון ואיפה הנגרייה.</p><a class="go" href="#plan">להתחיל לתכנן</a></div><div class="blank">תמונה אמיתית של הנגר בעבודה</div></section>
+  <footer>אבטיפוס. השם, הטקסטים והמחירים הם דוגמה בלבד.</footer>
+</main>
+
+<main id="plan" class="page plan" hidden>
+  <section class="view"><div class="bar" role="group" aria-label="תצוגה"><button type="button" id="v3d" aria-pressed="true">תלת-ממד</button><button type="button" id="v2d" aria-pressed="false">שרטוט</button><button type="button" id="open" aria-pressed="false">להציץ פנימה</button></div>
+    <div class="gl" id="planGl"></div><div id="sheet" class="sheet" hidden></div><p class="sum" id="sum"></p></section>
+  <aside class="panel">
+    <div class="agent"><div class="wave" id="wave" aria-hidden="true"></div><div id="log" class="log" role="log"></div>
+      <form class="say" id="planForm"><button type="button" class="mic" aria-pressed="false" aria-label="דיבור"></button><input id="planText" autocomplete="off" aria-label="הודעה לסוכן" placeholder="למשל: גובה שתיים ארבעים"><button class="send">שליחה</button></form><p class="hear" role="status"></p></div>
+    <div id="controls" class="controls"></div>
+    <button type="button" class="go wide" id="finish">סיכום והערכת מחיר</button>
+  </aside>
+</main>
+
+<main id="workshop" class="page" hidden><div class="boardhead"><h1>בקשות</h1><p class="note">הבקשות והמחירים סינתטיים. בקשה ששולחים ממסך התכנון מופיעה כאן, ונשמרת רק בדפדפן הזה.</p></div><div class="board" id="board"></div></main>
+<dialog id="dlg"></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

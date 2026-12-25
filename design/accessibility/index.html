@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>שאלון נגישות לנגרייה</title>
+<meta name="claude:search" content="Hebrew right-to-left questionnaire about making the carpentry site accessible: 10 multiple-choice questions with a picture for every answer, each with free text, voice dictation and a recommended answer. Covers the accessibility menu, text size, motion, screen reader description, captions, input without speech, errors, contact and testing. Answers save automatically and end in a summary to copy.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#211d1a);--ink:light-dark(#211d1a,#f5ece0);--soft:light-dark(#6b5d51,#c2b09d);--wall:light-dark(#f3eee7,#2c2622);--door:light-dark(#fff,#4a3527);--edge:light-dark(#8b6a4c,#a07a58);--in:light-dark(#5a3823,#15110e);--doorink:light-dark(#211d1a,#f5ece0);--red:light-dark(#5a3823,#e0b04c);--onred:light-dark(#fff,#211d1a);--line:light-dark(#8f8173,#85735f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 Heebo,Arial,sans-serif;overflow-x:clip}
+h1,h2{font-family:Heebo,Arial,sans-serif;font-weight:800;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,42px);color:var(--doorink)}
+h2{font-size:clamp(25px,4vw,34px);outline:0}
+header{background:var(--wall);padding:24px max(4vw,16px) 0}
+header>div,main{max-width:980px;margin:auto}
+header p{margin:6px 0 18px;color:var(--doorink)}
+nav{display:grid;grid-template-columns:3fr 2fr 3fr 2fr;gap:6px;background:var(--edge);border:6px solid var(--edge);border-bottom-width:12px}
+nav section{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;align-content:start}
+nav b{grid-column:1/-1;font-size:14px;line-height:1.2;color:var(--doorink);background:var(--wall);padding:6px 4px;text-align:center;display:grid;place-items:center;min-height:46px}
+nav button{height:64px;border:0;border-radius:0;padding:0;background:var(--door);color:var(--doorink);position:relative;font-weight:700}
+nav button::after{content:"";position:absolute;width:4px;height:18px;border-radius:2px;background:var(--edge);top:23px;inset-inline-end:5px}
+nav button.done{background:var(--in);color:#fff;box-shadow:inset 0 7px 0 #0005}
+nav button.done::after{inset:auto 18% 8px;width:auto;height:14px;border-radius:0;background:repeating-linear-gradient(90deg,#e9c48c 0 7px,#e0b04c 7px 12px,#fff 12px 17px)}
+nav button[aria-current]{outline:4px solid var(--red);outline-offset:-1px;z-index:1}
+main{padding:28px max(4vw,16px) 56px}
+button{font:inherit;cursor:pointer;min-height:44px;padding:8px 18px;border-radius:10px;border:2px solid var(--ink);background:none;color:inherit}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,textarea:focus-visible,label:focus-within{outline:3px solid var(--red);outline-offset:2px}
+.main{background:var(--red);border-color:var(--red);color:var(--onred);font-weight:700}
+.meta{color:var(--soft);margin:0 0 6px}.hint{color:var(--soft);margin:8px 0 18px;max-width:65ch}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
+fieldset label{display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 14px;border:2px solid var(--line);border-radius:10px;cursor:pointer}
+fieldset label:has(:checked){border-color:var(--ink);background:var(--wall);color:var(--doorink);font-weight:600;box-shadow:0 0 0 2px var(--ink)}
+input{width:20px;height:20px;flex:none;accent-color:var(--red);margin:0}
+fieldset .pic{flex-wrap:wrap;padding:0 0 12px;overflow:hidden;align-content:start}.pic img{width:100%;height:auto;flex:none;display:block;background:#dcd9d5}.pic input{margin-inline-start:14px}.pic span{flex:1}.pic em{margin-inline-end:14px}
+fieldset em{margin-inline-start:auto;flex:none;font-style:normal;font-size:14px;font-weight:700;color:var(--onred);background:var(--red);padding:1px 8px;border-radius:3px}
+.rec{margin:16px 0 0;padding:12px 14px;background:var(--wall);color:var(--doorink);border-radius:10px}
+.free{display:block;font-weight:700;margin:22px 0 6px}
+textarea{width:100%;min-height:120px;padding:12px;font:inherit;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:10px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+#next{margin-inline-start:auto}
+#mic{display:inline-flex;gap:8px;align-items:center}
+#mic[aria-pressed=true]{background:var(--red);border-color:var(--red);color:var(--onred)}
+#live{color:var(--soft);flex:1 1 200px}
+#state{color:var(--soft);font-size:15px;margin:18px 0 0}
+dl{margin:20px 0}dt{font-weight:700;margin-top:16px}dd{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}dd.no{color:var(--red)}
+@media(max-width:560px){nav{gap:3px;border-width:4px;grid-template-columns:3fr 2fr}nav button{height:44px}nav button::after{top:13px}nav button.done::after{height:7px;bottom:4px}nav b{font-size:14px;padding:4px 1px;min-height:0}}
+</style>
+</head>
+<body>
+<header><div>
+<h1>אתר שכולם יכולים להשתמש בו</h1>
+<p>בוחרים לפי התמונות. אפשר גם לכתוב או לדבר, ולדלג על מה שלא בטוחים בו. מבוסס על <a href="https://www.kolzchut.org.il/he/%D7%94%D7%A0%D7%92%D7%A9%D7%AA_%D7%90%D7%AA%D7%A8%D7%99_%D7%90%D7%99%D7%A0%D7%98%D7%A8%D7%A0%D7%98_%D7%95%D7%90%D7%A4%D7%9C%D7%99%D7%A7%D7%A6%D7%99%D7%95%D7%AA_%D7%9C%D7%90%D7%A0%D7%A9%D7%99%D7%9D_%D7%A2%D7%9D_%D7%9E%D7%95%D7%92%D7%91%D7%9C%D7%95%D7%AA" target="_blank" rel="noopener" style="color:inherit">העמוד של כל זכות</a>.</p>
+<nav id="nav" aria-label="שאלות"></nav>
+</div></header>
+<main>
+<div id="panel"></div>
+<p id="state" role="status">טוען תשובות שמורות…</p>
+</main>
+<script>
+{
+// [question, hint, multi, options]
+const parts=[
+["לראות ולקרוא",[
+["איפה יהיה כפתור הנגישות?","הכפתור פותח תפריט של התאמות. את האתר עצמו בונים נגיש בכל מקרה, כי תפריט כזה לא מחליף את זה.",0,["כפתור צף בפינה","בסרגל העליון, ליד בהיר וכהה","בלי תפריט, רק אתר נגיש"],["btn0","btn1","btn2"]],
+["אילו התאמות יהיו בתפריט?","כל אפשרות נשמרת גם לביקור הבא. מעבר בין בהיר לכהה כבר קיים.",1,["הגדלת טקסט","ניגודיות גבוהה","עצירת תנועה","הדגשת קישורים"],["fn0","fn1","fn2","fn3"]],
+["באיזה גודל יהיה הטקסט הרגיל?","התמונות מראות את אותו משפט בשלושה גדלים. היום האתר בגודל 17.",0,["17, כמו היום","19, מעט גדול יותר","21, גדול"],["sz0","sz1","sz2"]]]],
+["הארון בתלת-ממד",[
+["מה יקבל מי שתנועה מפריעה לו?","הארון המתפוצץ זז בזמן הגלילה, וזה עלול לגרום לסחרחורת.",0,["ארון סגור, בלי פירוק","כפתורים שעוברים שלב אחרי שלב","תמונה מפורקת אחת עם רשימת חלקים"],["mo0","mo1","mo2"]],
+["איך מי שלא רואה יבין מה יש בארון?","קורא מסך לא יכול לתאר תלת-ממד. צריך לתת לו את המידע במילים.",1,["משפט שמתעדכן אחרי כל שינוי","טבלה של תאים ומידות","כפתור שמקריא את הארון"],["sr0","sr1","sr2"]]]],
+["לדבר עם הסוכן",[
+["איך מי שלא שומע יבין את הסוכן?","הסוכן ידבר בקול. כל מה שהוא אומר צריך להופיע גם בכתב.",0,["כתוביות גדולות על הארון","שיחה כתובה ליד הארון","גם כתוביות וגם שיחה כתובה"],["cap0","cap1","cap2"]],
+["איך מתכננים בלי לדבר ובלי להקליד?","זה חשוב למי שקשה לו לדבר, להקליד או להשתמש בעכבר.",1,["כפתורי פלוס ומינוס למידות","תשובות מוכנות לבחירה","שאלה אחת בכל מסך"],["in0","in1","in2"]],
+["איך מודיעים שמשהו לא תקין?","למשל, גובה של 500 ס״מ. ההודעה צריכה להיות ברורה גם בלי להבחין בצבע.",1,["ליד השדה, עם סמל והסבר","רשימה בראש הטופס","הסוכן אומר וכותב"],["er0","er1","er2"]]]],
+["עזרה ובדיקה",[
+["איך פונים כשמשהו לא נגיש?","הפרטים יופיעו בהצהרת הנגישות. כתבו למטה את שם איש הקשר, ואת הטלפון או המייל שמותר לפרסם.",1,["טלפון","ווטסאפ","טופס באתר","בקשה שיחזרו אליכם"],["he0","he1","he2","he3"]],
+["מי יבדוק את האתר לפני שהוא עולה?","כתבו למטה גם אם הנגר עוסק פטור, עוסק מורשה או חברה, ואם המחזור השנתי מתחת ל-120 אלף ₪, עד מיליון או יותר. לפי כל זכות, זה משפיע על החובה בחוק.",1,["בדיקה אוטומטית","מומחה נגישות","אנשים עם מוגבלות"],["te0","te1","te2"]]]]
+];
+const recs={
+1:[[1],"תמיד באותו מקום, קל להגיע אליו במקלדת, והוא לא מסתיר את הארון או את כפתורי השיחה."],
+2:[[0,1,2],"שלוש ההתאמות האלה עוזרות להרבה אנשים. קישורים כדאי להדגיש לכולם מראש, במקום להסתיר את זה בתפריט."],
+3:[[1],"נוח יותר לקריאה, וכל מסך התכנון עדיין נכנס בלי צפיפות. מי שצריך יותר יגדיל בתפריט."],
+4:[[1],"גם מי שעוצר תנועה רואה איך הארון בנוי, ובקצב שלו. אותם כפתורים עובדים גם במקלדת."],
+5:[[0,1],"המשפט אומר מה השתנה, והטבלה מאפשרת לבדוק הכול. קורא מסך כבר מקריא את שניהם, ולכן כפתור הקראה פחות דחוף."],
+6:[[2],"הכתוביות עוזרות לעקוב בזמן אמת, והשיחה הכתובה מאפשרת לחזור ולבדוק מה נאמר."],
+7:[[0,1],"אפשר לסיים תכנון שלם בלחיצות בלבד, בעכבר, במקלדת או במגע. שאלה אחת בכל מסך מאריכה את הדרך לכולם."],
+8:[[0,2],"ההסבר מופיע במקום שבו מתקנים, ומי שמדבר עם הסוכן שומע אותו. בטופס קצר אין צורך גם ברשימה."],
+9:[[1,3],"דרך אחת בכתב ודרך אחת בקול, כך שגם מי שלא שומע וגם מי שלא כותב יכולים לפנות. הנגר לא חייב לענות באמצע עבודה."],
+10:[[0,1],"בדיקה אוטומטית מוצאת רק חלק מהבעיות. מומחה בודק את השאר, ויכול גם לומר מה החוק דורש מהנגר. ניסיון עם אנשים עם מוגבלות הוא תוספת מצוינת."]
+};
+const qs=parts.flatMap(([part,list])=>list.map(([q,hint,multi,opts,pics])=>({part,q,hint,multi,opts,pics}))).map((x,i)=>({...x,id:"q"+String(i+1).padStart(2,"0"),rec:recs[i+1]}));
+const $=id=>document.getElementById(id);
+const KEY="carpenter-a11y-answers";
+let answers={},cur=0,db=null,ready=false;
+try{answers=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+const get=id=>answers[id]||{picks:[],text:"",at:0};
+const done=id=>get(id).picks.length>0||get(id).text.trim()!=="";
+const say=t=>{$("state").textContent=t};
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(answers));return true}catch{return false}};
+
+const timers={},chains={};
+function push(id){
+  clearTimeout(timers[id]);
+  if(!db||!ready)return;
+  timers[id]=setTimeout(()=>{
+    chains[id]=(chains[id]||Promise.resolve()).then(async()=>{
+      const x=qs.find(q=>q.id===id),a=get(id);
+      try{
+        await db.doc("answers/"+id).set({question:x.q,picks:a.picks,text:a.text,at:a.at});
+        if(get(id).at===a.at)say("כל התשובות נשמרו");
+      }catch{say("השמירה בענן נכשלה. התשובות שמורות בדפדפן הזה בלבד; בסוף אפשר להעתיק אותן לשיחה.")}
+    });
+  },500);
+}
+function change(id,part){
+  answers={...answers,[id]:{...get(id),...part,at:Date.now()}};
+  const ok=saveLocal();
+  say(db&&ready?"שומר…":ok?"נשמר בדפדפן הזה":"אי אפשר לשמור כאן. העתיקו את הסיכום בסוף.");
+  push(id);paintNav();
+}
+
+function buildNav(){
+  let i=0;
+  $("nav").innerHTML=parts.map(([name,list])=>`<section><b>${name}</b>${list.map(()=>`<button type="button" data-i="${i}">${++i}</button>`).join("")}</section>`).join("");
+  $("nav").onclick=e=>{const b=e.target.closest("button");if(b)go(+b.dataset.i)};
+}
+function paintNav(){
+  for(const b of $("nav").querySelectorAll("button")){
+    const i=+b.dataset.i,d=done(qs[i].id);
+    b.classList.toggle("done",d);
+    b.setAttribute("aria-label",`שאלה ${i+1}: ${qs[i].q}${d?" (נענתה)":""}`);
+    i===cur?b.setAttribute("aria-current","step"):b.removeAttribute("aria-current");
+  }
+}
+function go(i){stopMic();cur=i;render();paintNav();$("title").focus({preventScroll:true});$("panel").scrollIntoView({block:"start"})}
+function render(){cur===qs.length?renderEnd():renderQuestion()}
+
+function renderQuestion(){
+  const x=qs[cur],a=get(x.id);
+  $("panel").innerHTML=`<p class="meta">${x.part} · שאלה ${cur+1} מתוך ${qs.length} · ${x.multi?"אפשר לסמן כמה תשובות":"תשובה אחת"}</p>
+<h2 id="title" tabindex="-1">${x.q}</h2><p class="hint">${x.hint}</p>
+<fieldset aria-labelledby="title">${x.opts.map((o,i)=>`<label${x.pics?' class="pic"':""}>${x.pics?`<img src="img/${x.pics[i]}.webp" width="800" height="600" alt="">`:""}<input type="${x.multi?"checkbox":"radio"}" name="${x.id}" id="${x.id}-${i}" ${a.picks.includes(o)?"checked":""}><span>${o}</span>${x.rec?.[0].includes(i)?"<em>מומלץ</em>":""}</label>`).join("")}</fieldset>
+${x.rec?`<p class="rec"><b>ההמלצה של Claude:</b> ${x.rec[1]}</p>`:""}
+<label class="free" for="text">תשובה אחרת או פרטים נוספים</label>
+<textarea id="text" placeholder="כתבו כאן, או לחצו על המיקרופון ודברו"></textarea>
+<div class="row"><button type="button" id="mic" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>דברו</span></button><span id="live" aria-live="polite"></span></div>
+<div class="row"><button type="button" id="prev" ${cur?"":"disabled"}>הקודמת</button><button type="button" id="clear">ניקוי התשובה</button><button type="button" id="next" class="main">${cur===qs.length-1?"לסיכום":"הבאה"}</button></div>`;
+  $("text").value=a.text;
+  $("text").oninput=e=>change(x.id,{text:e.target.value});
+  $("panel").querySelector("fieldset").onchange=()=>change(x.id,{picks:x.opts.filter((_,i)=>$(x.id+"-"+i).checked)});
+  $("mic").onclick=toggleMic;
+  $("prev").onclick=()=>go(cur-1);
+  $("next").onclick=()=>go(cur+1);
+  $("clear").onclick=()=>{stopMic();change(x.id,{picks:[],text:""});render()};
+}
+function renderEnd(){
+  const n=qs.filter(x=>done(x.id)).length;
+  $("panel").innerHTML=`<h2 id="title" tabindex="-1">${n===qs.length?"כל הדלתות פתוחות":`נענו ${n} מתוך ${qs.length} שאלות`}</h2>
+<p class="hint">חזרו לשיחה עם Claude וכתבו ״סיימתי״. אפשר גם להעתיק את התשובות ולהדביק אותן שם.</p>
+<div class="row"><button type="button" id="copy" class="main">העתקת כל התשובות</button><button type="button" id="back">חזרה לשאלות</button></div><dl id="sum"></dl>`;
+  for(const x of qs){
+    const dt=document.createElement("dt"),dd=document.createElement("dd");
+    dt.textContent=x.q;dd.textContent=line(x)||"עוד לא נענתה";dd.classList.toggle("no",!done(x.id));
+    $("sum").append(dt,dd);
+  }
+  $("back").onclick=()=>go(Math.max(0,qs.findIndex(x=>!done(x.id))));
+  $("copy").onclick=async()=>{
+    try{await navigator.clipboard.writeText(qs.map((x,i)=>`${i+1}. ${x.q}\n${line(x)||"-"}`).join("\n\n"));say("התשובות הועתקו")}
+    catch{getSelection().selectAllChildren($("sum"));say("סימנתי את התשובות. לחצו Ctrl+C להעתקה.")}
+  };
+}
+const line=x=>[get(x.id).picks.join(", "),get(x.id).text.trim()].filter(Boolean).join("\n");
+
+// Browser recognition first because it is known to serve Hebrew; platform dictation is the fallback.
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let dict=null,useDict=!SR,rec=null,talk=null;
+const live=t=>{if($("live"))$("live").textContent=t};
+function micOn(on){const m=$("mic");if(!m)return;m.setAttribute("aria-pressed",on);m.querySelector("span").textContent=on?"עצירה":"דברו"}
+function addText(id,t){
+  t=t.trim();if(!t)return;
+  const old=get(id).text;
+  const text=old&&!/\s$/.test(old)?old+" "+t:old+t;
+  change(id,{text});
+  if(qs[cur]?.id===id&&$("text"))$("text").value=text;
+}
+function stopMic(){
+  if(rec)rec.stop();
+  else if(talk&&dict)dict.stop().catch(()=>{});
+}
+function toggleMic(){
+  if(talk){stopMic();return}
+  const id=qs[cur].id;
+  if(useDict){
+    if(!dict){live("התמלול לא זמין כאן. פתחו את הדף ב-Chrome, או כתבו.");return}
+    talk=id;micOn(true);live("מקשיב…");
+    dict.start({language:"he"}).catch(e=>{talk=null;micOn(false);live(e.code==="stopped"?"":"התמלול לא זמין כאן ("+e.code+"). פתחו את הדף ב-Chrome, או כתבו.")});
+    return;
+  }
+  const r=new SR();let err="";
+  r.lang="he-IL";r.continuous=true;r.interimResults=true;
+  r.onresult=e=>{
+    let part="";
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const t=e.results[i][0].transcript;
+      if(e.results[i].isFinal)addText(id,t);else part+=t;
+    }
+    if(qs[cur]?.id===id)live(part||"מקשיב…");
+  };
+  r.onerror=e=>{err=e.error};
+  r.onend=()=>{
+    rec=null;talk=null;micOn(false);
+    if(err==="not-allowed"||err==="service-not-allowed"){
+      if(dict)useDict=true;
+      live(dict?"לחצו שוב כדי לנסות תמלול בדרך אחרת.":"אין גישה למיקרופון. אשרו אותה בדפדפן, או כתבו.");
+    }else live({"no-speech":"לא נשמע דיבור. נסו שוב.","audio-capture":"לא נמצא מיקרופון.","network":"אין חיבור לשירות התמלול. נסו שוב."}[err]||"");
+  };
+  try{r.start();rec=r;talk=id;micOn(true);live("מקשיב…")}catch{live("התמלול לא התחיל. נסו שוב.")}
+}
+
+async function boot(){
+  if(!window.claude?.use){say("התשובות נשמרות בדפדפן הזה");return}
+  claude.use("dictation").then(d=>{
+    if(!d)return;dict=d;
+    d.onPartial(({text})=>{if(talk&&useDict)live(text||"מקשיב…")});
+    d.onFinal(({text})=>{if(talk&&useDict)addText(talk,text)});
+    d.onState(({state})=>{if(useDict&&state==="idle"){talk=null;micOn(false);live("")}});
+  }).catch(()=>{});
+  const slow=setTimeout(()=>say("החיבור לענן מתעכב. בינתיים התשובות נשמרות בדפדפן הזה."),10000);
+  try{
+    db=await claude.use("db");
+    if(!db){say("התשובות נשמרות בדפדפן הזה. בסוף אפשר להעתיק אותן לשיחה.");return}
+    const snap=await db.collection("answers").get();
+    const cloud=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));
+    const newer=qs.filter(x=>cloud[x.id]&&(cloud[x.id].at||0)>get(x.id).at);
+    answers={...answers,...Object.fromEntries(newer.map(x=>{const c=cloud[x.id];return[x.id,{picks:[...(c.picks||[])],text:c.text||"",at:c.at}]}))};
+    ready=true;saveLocal();paintNav();
+    if(cur===qs.length||newer.some(x=>x.id===qs[cur].id)){stopMic();render()}
+    say("התשובות נשמרות אוטומטית");
+    qs.filter(x=>get(x.id).at>(cloud[x.id]?.at||0)).forEach(x=>push(x.id));
+  }catch{say("אין חיבור לשמירה בענן. התשובות נשמרות בדפדפן הזה.")}
+  finally{clearTimeout(slow)}
+}
+buildNav();
+cur=Math.max(0,qs.findIndex(x=>!done(x.id)));
+render();paintNav();boot();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+
+# Real business and customer data
+data/private/
+
+# Planning questionnaires, not part of the product
+questionnaire/
+
+# Generated
+node_modules/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+supabase/.temp/
+supabase/.branches/
+playwright-report/
+test-results/
+*.blend1
+.DS_Store
+Thumbs.db

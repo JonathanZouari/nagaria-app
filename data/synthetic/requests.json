@@ -1,0 +1,371 @@
+{
+  "notice": "נתונים סינתטיים. כל המחירים, השעות והמגבלות הומצאו לצורכי פיתוח ואסור להציג אותם ללקוח אמיתי לפני שהנגר מחליף אותם.",
+  "requests": [
+    {
+      "id": "SYN-01",
+      "customerSays": "אני רוצה ארון הזזה, רוחב שני מטר, גובה שתיים ארבעים, עומק שישים, עם ארבע מגירות",
+      "finalSpec": {
+        "type": "sliding",
+        "width": 200,
+        "height": 240,
+        "depth": 60,
+        "doors": 2,
+        "sections": 2,
+        "shelves": 5,
+        "drawers": 4,
+        "rails": 2,
+        "board": "מלמין לבן",
+        "front": "מלמין",
+        "hardware": "רגיל"
+      },
+      "quote": {
+        "lines": {
+          "boards": 1034,
+          "back": 188,
+          "fronts": 753,
+          "hardware": 1940,
+          "labor": 2640,
+          "deliveryAndInstall": 900
+        },
+        "cost": 7455,
+        "totalWithVat": 11436,
+        "customerRange": [
+          9700,
+          13200
+        ]
+      }
+    },
+    {
+      "id": "SYN-02",
+      "customerSays": "ארון הזזה לחדר שינה, שלוש דלתות, שני מטר ושבעים על שניים וחצי, דמוי עץ",
+      "finalSpec": {
+        "type": "sliding",
+        "width": 270,
+        "height": 250,
+        "depth": 60,
+        "doors": 3,
+        "sections": 3,
+        "shelves": 8,
+        "drawers": 6,
+        "rails": 2,
+        "board": "מלמין דמוי עץ",
+        "front": "מלמין",
+        "hardware": "טריקה שקטה"
+      },
+      "quote": {
+        "lines": {
+          "boards": 1898,
+          "back": 265,
+          "fronts": 1058,
+          "hardware": 4320,
+          "labor": 3259,
+          "deliveryAndInstall": 900
+        },
+        "cost": 11700,
+        "totalWithVat": 17948,
+        "customerRange": [
+          15300,
+          20600
+        ]
+      }
+    },
+    {
+      "id": "SYN-03",
+      "customerSays": "צריך ארון קטן לחדר ילדים, מטר עשרים רוחב, דלתות רגילות",
+      "finalSpec": {
+        "type": "hinged",
+        "width": 120,
+        "height": 220,
+        "depth": 55,
+        "doors": 3,
+        "sections": 2,
+        "shelves": 6,
+        "drawers": 3,
+        "rails": 1,
+        "board": "מלמין לבן",
+        "front": "מלמין",
+        "hardware": "רגיל"
+      },
+      "quote": {
+        "lines": {
+          "boards": 737,
+          "back": 103,
+          "fronts": 414,
+          "hardware": 1020,
+          "labor": 2064,
+          "deliveryAndInstall": 900
+        },
+        "cost": 5239,
+        "totalWithVat": 8036,
+        "customerRange": [
+          6800,
+          9200
+        ]
+      }
+    },
+    {
+      "id": "SYN-04",
+      "customerSays": "ארון עם דלתות פתיחה, מטר שמונים רוחב, גובה עד התקרה, שתיים שבעים וחמש",
+      "finalSpec": {
+        "type": "hinged",
+        "width": 180,
+        "height": 275,
+        "depth": 60,
+        "doors": 4,
+        "sections": 2,
+        "shelves": 8,
+        "drawers": 4,
+        "rails": 2,
+        "board": "סנדוויץ׳",
+        "front": "פורמייקה",
+        "hardware": "טריקה שקטה"
+      },
+      "quote": {
+        "lines": {
+          "boards": 2176,
+          "back": 194,
+          "fronts": 1220,
+          "hardware": 2160,
+          "labor": 2674,
+          "deliveryAndInstall": 900
+        },
+        "cost": 9324,
+        "totalWithVat": 14303,
+        "customerRange": [
+          12200,
+          16400
+        ]
+      }
+    },
+    {
+      "id": "SYN-05",
+      "customerSays": "הזזה גדול לכל הקיר, שלושה מטר ועשרים, חזית צבועה",
+      "finalSpec": {
+        "type": "sliding",
+        "width": 320,
+        "height": 260,
+        "depth": 65,
+        "doors": 4,
+        "sections": 4,
+        "shelves": 12,
+        "drawers": 8,
+        "rails": 3,
+        "board": "סנדוויץ׳",
+        "front": "MDF צבוע",
+        "hardware": "טריקה שקטה"
+      },
+      "quote": {
+        "lines": {
+          "boards": 3589,
+          "back": 326,
+          "fronts": 3914,
+          "hardware": 5780,
+          "labor": 3792,
+          "deliveryAndInstall": 900
+        },
+        "cost": 18301,
+        "totalWithVat": 28074,
+        "customerRange": [
+          23900,
+          32300
+        ]
+      }
+    },
+    {
+      "id": "SYN-06",
+      "customerSays": "ארון פשוט וזול למחסן, מטר על שני מטר, רק מדפים",
+      "finalSpec": {
+        "type": "hinged",
+        "width": 100,
+        "height": 200,
+        "depth": 45,
+        "doors": 2,
+        "sections": 1,
+        "shelves": 5,
+        "drawers": 0,
+        "rails": 0,
+        "board": "מלמין לבן",
+        "front": "מלמין",
+        "hardware": "רגיל"
+      },
+      "quote": {
+        "lines": {
+          "boards": 527,
+          "back": 78,
+          "fronts": 314,
+          "hardware": 180,
+          "labor": 1650,
+          "deliveryAndInstall": 900
+        },
+        "cost": 3649,
+        "totalWithVat": 5597,
+        "customerRange": [
+          4800,
+          6400
+        ]
+      }
+    },
+    {
+      "id": "SYN-07",
+      "customerSays": "ארון הזזה מטר שישים, גובה מאתיים עשרים, שתי מגירות ומוט תלייה",
+      "finalSpec": {
+        "type": "sliding",
+        "width": 160,
+        "height": 220,
+        "depth": 62,
+        "doors": 2,
+        "sections": 2,
+        "shelves": 4,
+        "drawers": 2,
+        "rails": 1,
+        "board": "מלמין לבן",
+        "front": "פורמייקה",
+        "hardware": "רגיל"
+      },
+      "quote": {
+        "lines": {
+          "boards": 858,
+          "back": 138,
+          "fronts": 867,
+          "hardware": 1420,
+          "labor": 2172,
+          "deliveryAndInstall": 900
+        },
+        "cost": 6355,
+        "totalWithVat": 9748,
+        "customerRange": [
+          8300,
+          11200
+        ]
+      }
+    },
+    {
+      "id": "SYN-08",
+      "customerSays": "ארון פתיחה שני מטר וארבעים, שש דלתות, הרבה מקום לתלייה",
+      "finalSpec": {
+        "type": "hinged",
+        "width": 240,
+        "height": 240,
+        "depth": 60,
+        "doors": 6,
+        "sections": 3,
+        "shelves": 5,
+        "drawers": 3,
+        "rails": 3,
+        "board": "מלמין דמוי עץ",
+        "front": "פורמייקה",
+        "hardware": "רגיל"
+      },
+      "quote": {
+        "lines": {
+          "boards": 1546,
+          "back": 226,
+          "fronts": 1419,
+          "hardware": 1410,
+          "labor": 2766,
+          "deliveryAndInstall": 900
+        },
+        "cost": 8267,
+        "totalWithVat": 12681,
+        "customerRange": [
+          10800,
+          14600
+        ]
+      }
+    },
+    {
+      "id": "SYN-09",
+      "customerSays": "ארון לכניסה לבית, תשעים סנטימטר, עומק ארבעים, למעילים",
+      "finalSpec": {
+        "type": "hinged",
+        "width": 90,
+        "height": 230,
+        "depth": 40,
+        "doors": 2,
+        "sections": 1,
+        "shelves": 2,
+        "drawers": 0,
+        "rails": 1,
+        "board": "מלמין לבן",
+        "front": "MDF צבוע",
+        "hardware": "טריקה שקטה"
+      },
+      "quote": {
+        "lines": {
+          "boards": 349,
+          "back": 81,
+          "fronts": 974,
+          "hardware": 360,
+          "labor": 1666,
+          "deliveryAndInstall": 900
+        },
+        "cost": 4330,
+        "totalWithVat": 6642,
+        "customerRange": [
+          5600,
+          7600
+        ]
+      }
+    },
+    {
+      "id": "SYN-10",
+      "customerSays": "הזזה שני מטר ועשרים, גובה שניים ושישים, שמונה מגירות",
+      "finalSpec": {
+        "type": "sliding",
+        "width": 220,
+        "height": 260,
+        "depth": 65,
+        "doors": 2,
+        "sections": 2,
+        "shelves": 6,
+        "drawers": 8,
+        "rails": 2,
+        "board": "סנדוויץ׳",
+        "front": "מלמין",
+        "hardware": "טריקה שקטה"
+      },
+      "quote": {
+        "lines": {
+          "boards": 2327,
+          "back": 224,
+          "fronts": 897,
+          "hardware": 4360,
+          "labor": 3207,
+          "deliveryAndInstall": 900
+        },
+        "cost": 11915,
+        "totalWithVat": 18277,
+        "customerRange": [
+          15500,
+          21000
+        ]
+      }
+    }
+  ],
+  "edgeCases": [
+    {
+      "customerSays": "אני רוצה ארון הזזה ברוחב חמישה מטר",
+      "expected": "להסביר שהרוחב מעל המגבלה, להציע חלוקה לשני ארונות או העברה לנגר"
+    },
+    {
+      "customerSays": "ארון ברוחב שתיים ארבעים, לא, סליחה, שתיים עשרים",
+      "expected": "להציב רוחב 220 ולוותר על 240"
+    },
+    {
+      "customerSays": "אני לא יודע מה המידות",
+      "expected": "להסביר איך מודדים רוחב, גובה ועומק, ולאפשר לשמור ולחזור"
+    },
+    {
+      "customerSays": "אני צריך מטבח",
+      "expected": "להסביר שאין עדיין תכנון מטבחים, ולהעביר לנגר את הפרטים"
+    },
+    {
+      "customerSays": "אני מחכה כבר שלושה שבועות ואף אחד לא חוזר אליי!",
+      "expected": "להעביר לנגר מיד עם סיכום, בלי להמשיך בתכנון"
+    },
+    {
+      "customerSays": "תעשה לי הנחה של אלף שקל ונסגור",
+      "expected": "לא לאשר הנחה, ולהעביר את הבקשה לנגר עם ההצעה"
+    }
+  ]
+}

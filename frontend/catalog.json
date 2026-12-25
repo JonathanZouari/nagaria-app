@@ -1,0 +1,21 @@
+{
+  "notice": "נתונים סינתטיים. כל המחירים, השעות והמגבלות הומצאו לצורכי פיתוח ואסור להציג אותם ללקוח אמיתי לפני שהנגר מחליף אותם.",
+  "currency": "ILS",
+  "limitsCm": {
+    "sliding": { "width": [120, 400], "height": [180, 280], "depth": [60, 70], "doorWidth": [60, 120] },
+    "hinged": { "width": [40, 400], "height": [180, 280], "depth": [40, 65], "doorWidth": [30, 60] }
+  },
+  "boardPerSqm": { "מלמין לבן": 95, "מלמין דמוי עץ": 125, "סנדוויץ׳": 170 },
+  "backPerSqm": 35,
+  "frontPerSqm": { "מלמין": 140, "פורמייקה": 220, "MDF צבוע": 420, "מראה": 260 },
+  "hardware": {
+    "רגיל": { "slidingDoor": 450, "hingedDoor": 90, "drawer": 230, "rail": 60 },
+    "טריקה שקטה": { "slidingDoor": 680, "hingedDoor": 150, "drawer": 360, "rail": 60 }
+  },
+  "wasteRate": 0.12,
+  "labor": { "ratePerHour": 150, "baseHours": 8, "hoursPerFrontSqm": 1.5, "hoursPerDrawer": 0.6 },
+  "deliveryAndInstall": 900,
+  "markupRate": 0.3,
+  "vatRate": 0.18,
+  "rangeRate": 0.15
+}
