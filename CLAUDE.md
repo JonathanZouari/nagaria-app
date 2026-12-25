@@ -14,8 +14,8 @@ Specs are in `docs/` (Hebrew). Read the relevant one before changing behaviour: 
 - Install: `npm ci`, `npx playwright install chromium`, `uv sync` (in `backend/`)
 - Run the whole site as deployed: `docker compose up --build --wait` → http://localhost:8080
 - Lint: `npm run lint` · in `backend/`: `uv run ruff check . && uv run ruff format --check .`
-- Test: `npm test`, `npm run e2e` (site must be running) · in `backend/`: `uv run pytest`
-- Database (planned, no tables yet): `supabase start`
+- Test: `npm test`, `npm run e2e` (site must be running) · in `backend/`: `uv run pytest` (local database must be running)
+- Database: `supabase start`; after changing a migration or the synthetic seed: `supabase db reset` (local only)
 - Deploy: no manual command. Railway deploys after an approved merge.
 
 ## Rules

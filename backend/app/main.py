@@ -1,4 +1,4 @@
-"""API for the workshop site. For now it only reports whether it is healthy."""
+"""API for the workshop site (docs/06-technical-spec.md 5)."""
 
 import logging
 import os
@@ -6,8 +6,12 @@ import os
 import httpx
 from fastapi import FastAPI, Response
 
+from app import customer, errors
+
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+errors.install(app)
+app.include_router(customer.router)
 
 
 def database_status() -> str:

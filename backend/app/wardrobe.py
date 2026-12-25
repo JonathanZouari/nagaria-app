@@ -3,13 +3,27 @@
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Mm = Annotated[int, Field(gt=0, le=10_000)]
 Money = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2)]
 Hours = Annotated[Decimal, Field(ge=0, le=100)]
 Percent = Annotated[Decimal, Field(ge=0, le=1)]  # 0.3 is 30%
 WardrobeType = Literal["sliding", "hinged"]
+ItemId = Annotated[str, Field(max_length=60)]
+
+
+def Text(longest: int):
+    """What a person typed: no control characters, which the database cannot store."""
+    return Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=1,
+            max_length=longest,
+            pattern=r"^[^\x00-\x08\x0b-\x1f\x7f]*$",
+        ),
+    ]
 
 
 class Frozen(BaseModel):
@@ -30,6 +44,7 @@ class CatalogItem(Frozen):
     price: Annotated[Money, Field(gt=0)]
     thickness_mm: Mm | None = None
     hardware_kind: Literal["sliding_door", "hinged_door", "drawer", "rail"] | None = None
+    tier: Literal["basic", "soft"] | None = None
     active: bool = True
 
     @model_validator(mode="after")
@@ -61,7 +76,7 @@ class Settings(Frozen):
 
 
 class Part(Strict):
-    item_id: str
+    item_id: ItemId
 
 
 class Body(Part):
@@ -69,9 +84,9 @@ class Body(Part):
 
 
 class Hardware(Strict):
-    door: str
-    drawer: str
-    rail: str
+    door: ItemId
+    drawer: ItemId
+    rail: ItemId
 
 
 class Section(Strict):
@@ -83,7 +98,7 @@ class Section(Strict):
 
 class Wardrobe(Strict):
     id: str
-    name: str = Field(max_length=60)
+    name: Text(60)
     type: WardrobeType
     width_mm: Mm
     height_mm: Mm
