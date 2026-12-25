@@ -32,6 +32,18 @@ test("a wardrobe goes from a sentence to a locked quote", async ({ page }) => {
   await expect(page.locator("#l0")).toBeDisabled();
 });
 
+test("a click before the code has loaded does not lose the customer's text", async ({ page }) => {
+  let release;
+  const held = new Promise((r) => (release = r));
+  await page.route("**/catalog.json", async (route) => { await held; await route.continue(); });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("#startText").fill("ארון הזזה, רוחב שני מטר");
+  await page.locator("#startText").press("Enter");
+  release();
+  await expect(page.locator("#startForm .go")).toBeEnabled();
+  await expect(page.locator("#startText")).toHaveValue("ארון הזזה, רוחב שני מטר");
+});
+
 test("an impossible height is refused and explained", async ({ page }) => {
   await page.goto("/#plan");
   await page.locator("#c-height").fill("500");

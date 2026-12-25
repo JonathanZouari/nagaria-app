@@ -29,3 +29,6 @@ Still missing from the documents' pricing rules: corrected and free lines, and t
 
 ## Next step
 Database tables and request endpoints, then remove the price formula from the browser. Sizes, materials, hours and markup still need the carpenter's approval.
+
+## Also in this branch
+Tests against the live development site showed that submitting the first form before the code had loaded reloaded the page and lost the text. The button is now disabled until the page is ready.

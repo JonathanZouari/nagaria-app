@@ -148,6 +148,7 @@ $("startForm").onsubmit = (e) => {
   if (text) hearText(text); else { update(spec); say(nextQuestion()); }
   e.target.reset(); location.hash = "plan";
 };
+$("startForm").querySelector(".go").disabled = false; // off in the HTML: an earlier submit would reload the page and lose the text
 
 // ---- summary, then a price range, then the workshop
 const TAG = '<p class="warn">המחירים באבטיפוס סינתטיים, ואסור להציג אותם ללקוח אמיתי.</p>';
