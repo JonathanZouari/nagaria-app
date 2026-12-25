@@ -18,9 +18,7 @@ def database_status() -> str:
         logger.error("Set both SUPABASE_URL and SUPABASE_SECRET_KEY")
         return "unavailable"
     try:
-        reply = httpx.get(
-            f"{url.rstrip('/')}/rest/v1/", headers={"apikey": key}, timeout=3
-        )
+        reply = httpx.get(f"{url.rstrip('/')}/rest/v1/", headers={"apikey": key}, timeout=3)
     except (httpx.HTTPError, httpx.InvalidURL) as error:
         logger.error("Supabase check failed: %s", type(error).__name__)
         return "unavailable"
