@@ -1,8 +1,10 @@
-import { START, DIMS, COLORS, parse, apply, change, doorsFor, parts, price, setSectionCount, setSectionWidth } from "./model.js";
+import { START, T, DIMS, COLORS, parse, apply, change, doorsFor, fitSections, parts, price, sectionCounts, setSectionCount, setSectionWidth } from "./model.js";
+import { confirmDraft, getConfig, limitsCm, submitRequest } from "./api.js";
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const esc = (t) => String(t).replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`), nis = (n) => n.toLocaleString("he-IL") + " ₪";
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("nagar-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("nagar-" + k, JSON.stringify(v)); } catch { /* private window: keep working without saving */ } } };
-const catalog = await (await fetch("catalog.json")).json();
+let catalog = await (await fetch("catalog.json")).json(); // synthetic: first limits, and the workshop demo
+getConfig().then((c) => { catalog = { ...catalog, limitsCm: limitsCm(c) }; }).catch((e) => console.error("Backend limits are not available:", e.code));
 const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 if (still) root.classList.add("still");
 
@@ -29,8 +31,8 @@ export function drawing(s, dims = true) {
     const [w, h] = [p.size[0] * 100, p.size[1] * 100];
     return `<rect class="${p.mat === "gold" ? "gold" : ""}" x="${(x0 + W / 2 + p.pos[0] * 100 - w / 2).toFixed(1)}" y="${(y0 + H - p.pos[1] * 100 - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>`;
   }).join("");
-  let x = x0 + W - 1.8;
-  const secs = dims ? s.sections.map((q) => { const m = x - q.width / 2; x -= q.width + 1.8; return `<text x="${m}" y="${y0 + H + 12}">${Math.round(q.width)}</text>`; }).join("") : "";
+  let x = x0 + W - T;
+  const secs = dims ? s.sections.map((q) => { const m = x - q.width / 2; x -= q.width + T; return `<text x="${m}" y="${y0 + H + 12}">${Math.round(q.width)}</text>`; }).join("") : "";
   const d = dims ? `${secs}<path d="M${x0} ${y0 + H + 19}h${W}M${x0} ${y0 + H + 15}v8M${x0 + W} ${y0 + H + 15}v8M${x0 - 8} ${y0}v${H}M${x0 - 12} ${y0}h8M${x0 - 12} ${y0 + H}h8"/><text x="${x0 + W / 2}" y="${y0 + H + 31}" style="font-size:12px;font-weight:700">${W}</text><text x="0" y="0" transform="translate(${x0 - 13} ${y0 + H / 2}) rotate(-90)" style="font-size:12px;font-weight:700">${H}</text>` : "";
   return `<svg class="draw" direction="ltr" viewBox="0 0 ${W + pad + 4} ${H + (dims ? 40 : 8)}" role="img" aria-label="שרטוט חזית, רוחב ${W} וגובה ${H} סנטימטר">${rects}${d}</svg>`;
 }
@@ -60,7 +62,7 @@ document.querySelectorAll(".mic").forEach((b) => {
 $("wave").innerHTML = Array.from({ length: 28 }, (_, i) => `<i style="animation-delay:${-((i * 37) % 70) / 100}s;height:${18 + ((i * 23) % 40)}%"></i>`).join("");
 
 // ---- planning
-let spec = store.get("spec", START), known = new Set(store.get("known", [])), pending = "", view = null, lib = null, sec = 0, peek = false;
+let spec = change(fitSections(store.get("spec", START)), {}, catalog).spec, known = new Set(store.get("known", [])), pending = "", view = null, lib = null, sec = 0, peek = false;
 const say = (text, me = false) => { const p = document.createElement("p"); p.textContent = text; if (me) p.className = "me"; $("log").append(p); $("log").scrollTop = 1e6; };
 function nextQuestion() {
   pending = ["width", "height", "depth"].find((k) => !known.has(k)) ?? "";
@@ -102,7 +104,7 @@ const tell = (problem) => { if (problem) say(problem); };
 $("controls").addEventListener("change", (e) => {
   const { dim, sec: k } = e.target.dataset, v = Math.round(+e.target.value);
   if (dim) { const r = change(spec, { [dim]: v }, catalog); if (!r.problem) known.add(dim); tell(r.problem); update(r.spec); }
-  else if (k === "width") { const r = setSectionWidth(spec, sec, v); if (r === spec) tell("הרוחב הזה לא משאיר מקום לשאר התאים."); update(r); }
+  else if (k === "width") { const r = setSectionWidth(spec, sec, v); if (r === spec) tell("עם הרוחב הזה אחד התאים יהיה צר או רחב מדי."); update(r); }
   else if (k) { known.add(k); const n = Math.min(k === "drawers" ? 6 : 8, Math.max(0, v || 0)); update({ ...spec, sections: spec.sections.map((x, i) => (i === sec ? { ...x, [k]: n } : x)) }); }
 });
 $("controls").addEventListener("click", (e) => {
@@ -110,7 +112,9 @@ $("controls").addEventListener("click", (e) => {
   const key = b.parentElement.dataset.key, v = b.dataset.v;
   if (key === "sec") { sec = +v; return paintControls(); }
   if (key === "count") {
-    if (spec.width / +v < 28) return tell("התאים יהיו צרים מדי. אפשר להגדיל את הרוחב או לבחור פחות תאים.");
+    const { min, max } = sectionCounts(spec);
+    if (+v < min) return tell("התאים יהיו רחבים מדי. אפשר להקטין את הרוחב או לבחור יותר תאים.");
+    if (+v > max) return tell("התאים יהיו צרים מדי. אפשר להגדיל את הרוחב או לבחור פחות תאים.");
     return update(setSectionCount(spec, +v));
   }
   if (key === "rail") return update({ ...spec, sections: spec.sections.map((x, i) => (i === sec ? { ...x, rails: v ? 1 : 0 } : x)) });
@@ -150,7 +154,12 @@ $("startForm").onsubmit = (e) => {
 };
 $("startForm").querySelector(".go").disabled = false; // off in the HTML: an earlier submit would reload the page and lose the text
 
-// ---- summary, then a price range, then the workshop
+// The open request. One per tab, so two tabs cannot overwrite each other's wardrobe.
+const request = {
+  get code() { try { return sessionStorage.getItem("nagar-code") ?? ""; } catch { return ""; } },
+  set code(c) { try { sessionStorage.setItem("nagar-code", c); } catch { /* private window: a retry opens a new request */ } },
+};
+// ---- summary, then the backend checks and saves, then the customer sends
 const TAG = '<p class="warn">המחירים באבטיפוס סינתטיים, ואסור להציג אותם ללקוח אמיתי.</p>';
 const count = (n, one, many) => (n === 0 ? "" : n === 1 ? `, ${one}` : `, ${n} ${many}`);
 const facts = (s) => `${s.type === "sliding" ? "הזזה" : "פתיחה"}, ${s.doors} דלתות${s.mirror ? ", אחת מראה" : ""}. חזית ${s.front}, גוף ${s.body}. ${s.sections.map((q, i) => `תא ${i + 1}: ${Math.round(q.width)} ס״מ${count(q.drawers, "מגירה אחת", "מגירות")}${count(q.shelves, "מדף אחד", "מדפים")}${q.rails ? ", מוט תלייה" : ""}`).join(". ")}.`;
@@ -158,18 +167,35 @@ $("finish").onclick = () => {
   const s = spec, box = $("dlg");
   box.innerHTML = `<h2>הכול נכון?</h2><div class="two"><div>${drawing(s)}</div><div><p>${facts(s)}</p><div id="after"><div class="acts"><button class="go" id="yes">המידות נכונות</button><button class="plain" id="no">חזרה לתיקון</button></div></div></div></div>`;
   box.showModal(); $("no").onclick = () => box.close();
-  $("yes").onclick = () => {
-    const [lo, hi] = price(s, catalog).range;
-    $("after").innerHTML = `<p class="total">${lo.toLocaleString("he-IL")} עד ${nis(hi)}</p><p>הערכה בלבד. המחיר הסופי ייקבע אחרי בדיקה ומדידה.</p>${TAG}<form id="send"><label>שם<input id="who" required maxlength="40"></label><label>טלפון<input id="tel" type="tel" required maxlength="20"></label><p class="note">באבטיפוס הפרטים נשמרים רק בדפדפן הזה.</p><div class="acts"><button class="go">שליחה לנגר</button></div></form>`;
-    $("send").onsubmit = (e) => { e.preventDefault(); save([{ id: "R" + Date.now(), name: $("who").value.trim(), tel: $("tel").value.trim(), spec: s, stage: 0, at: Date.now() }, ...cards()]); box.close(); location.hash = "workshop"; };
-  };
+  $("yes").onclick = () => attempt($("yes"), async () => {
+    const after = $("after"), { code, range } = await confirmDraft(s, request.code, (c) => { request.code = c; });
+    if (!after.isConnected) return; // the customer went back and opened a newer summary
+    after.innerHTML = `${range ? `<p class="total" tabindex="-1">${range[0].toLocaleString("he-IL")} עד ${nis(range[1])}</p><p>הערכה בלבד. המחיר הסופי ייקבע אחרי בדיקה ומדידה.</p>` : '<p class="total" tabindex="-1">המחיר יגיע מהנגר</p><p>הנגר יבדוק את הארון ויחזור אליכם עם הצעה.</p>'}<form id="send"><label>שם<input id="who" required pattern=".*\\S.*" title="שם" maxlength="40" autocomplete="name"></label><label>טלפון<input id="tel" type="tel" required minlength="8" maxlength="20" pattern="[+]?[0-9][0-9 \\-]{7,18}" title="ספרות, רווחים ומקפים" autocomplete="tel"></label><label>עיר<input id="city" required pattern=".*\\S.*" title="שם העיר" maxlength="60" autocomplete="address-level2"></label><label>קומה<input id="floor" type="number" required min="-5" max="100"></label><label class="check"><input id="lift" type="checkbox"> יש מעלית בבניין</label><label>הערות, לא חובה<input id="notes" maxlength="1000"></label><div class="acts"><button type="submit" class="go">שליחה לנגר</button></div></form>`;
+    after.querySelector(".total").focus();
+    const form = $("send");
+    form.onsubmit = (e) => { e.preventDefault(); attempt(form.querySelector(".go"), async () => {
+      await submitRequest(code, { contact_name: $("who").value, phone: $("tel").value, city: $("city").value, floor: +$("floor").value, has_elevator: $("lift").checked, customer_notes: $("notes").value });
+      request.code = "";
+      if (!form.isConnected) return say("הבקשה הקודמת נשלחה לנגר.");
+      box.innerHTML = '<h2 id="sent" tabindex="-1">הבקשה נשלחה לנגר</h2><p>הנגר יבדוק את הארון ויחזור אליכם בטלפון.</p><div class="acts"><button type="button" class="go" id="shut">סגירה</button></div>';
+      $("sent").focus(); $("shut").onclick = () => box.close();
+    }); };
+  });
 };
+// Runs a call to the backend: no double clicks, and a failure is shown next to the button so it can be tried again.
+async function attempt(button, work) {
+  const acts = button.closest(".acts"), note = acts.nextElementSibling ?? acts.insertAdjacentElement("afterend", Object.assign(document.createElement("p"), { className: "fail" }));
+  note.setAttribute("role", "status"); note.textContent = "שומרים…"; button.disabled = true;
+  try { await work(); }
+  catch (e) { note.textContent = e.message; button.disabled = false; button.focus(); }
+}
 
 // ---- workshop board
 const STAGES = ["ממתין לנגר", "הצעה נשלחה", "אושר ונמדד", "בייצור", "מוכן להתקנה"], NEXT = ["אישור ושליחת הצעה", "הלקוח אישר והמידות אומתו", "להתחיל ייצור", "הארון מוכן", ""];
 const seed = () => [["SYN-01", {}, 0, 3], ["SYN-02", { width: 270, height: 250, doors: 3, front: "אלון" }, 0, 26], ["SYN-07", { width: 160, height: 220, mirror: false, front: "לבן" }, 0, 5], ["SYN-05", { width: 320, height: 260, depth: 65, doors: 4, front: "כחול", mirror: false }, 1, 30], ["SYN-04", { type: "hinged", width: 180, height: 275, doors: 4, mirror: false, front: "אלון" }, 1, 52], ["SYN-08", { type: "hinged", width: 240, doors: 6, front: "אגוז" }, 2, 96], ["SYN-10", { width: 220, height: 260, depth: 65 }, 3, 200]]
   .map(([id, part, stage, h]) => ({ id, name: "לקוח לדוגמה " + id.slice(-2), tel: "", spec: change(START, part, catalog).spec, stage, at: Date.now() - h * 36e5 }));
 let list = store.get("cards", null);
+if (list?.some((c) => c.tel)) { list = list.filter((c) => !c.tel); store.set("cards", list); } // an older version kept contact details here
 const cards = () => (list ??= seed()), save = (c) => { list = c; store.set("cards", c); };
 const ago = (t) => { const h = Math.round((Date.now() - t) / 36e5); return h < 1 ? "עכשיו" : h === 1 ? "לפני שעה" : h < 24 ? `לפני ${h} שעות` : h < 48 ? "אתמול" : `לפני ${Math.round(h / 24)} ימים`; };
 const totalOf = (lines) => Math.round(lines.reduce((a, [, v]) => a + v, 0) * (1 + catalog.markupRate) * (1 + catalog.vatRate));
