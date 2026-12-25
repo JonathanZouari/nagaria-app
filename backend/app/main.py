@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, Response
 
-from app import customer, errors, retention, voice
+from app import customer, errors, retention, voice, workshop
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -23,6 +23,7 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 errors.install(app)
 app.include_router(customer.router)
 app.include_router(voice.router)
+app.include_router(workshop.router)
 
 
 def database_status() -> str:

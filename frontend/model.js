@@ -122,26 +122,6 @@ export function parts(s) {
   return out;
 }
 
-export function price(s, c) {
-  const [w, h, d] = [s.width / 100, s.height / 100, s.depth / 100], n = s.sections.length;
-  const drawers = s.sections.reduce((a, x) => a + x.drawers, 0), rails = s.sections.reduce((a, x) => a + x.rails, 0);
-  const shelfSqm = s.sections.reduce((a, x) => a + x.shelves * (x.width / 100) * d, 0);
-  const waste = 1 + c.wasteRate, frontSqm = w * h, mirror = s.mirror ? 1 / s.doors : 0;
-  const frontRate = c.frontPerSqm[s.front === "כחול" ? "MDF צבוע" : "מלמין"], hw = c.hardware[s.soft ? "טריקה שקטה" : "רגיל"];
-  const hours = c.labor.baseHours + c.labor.hoursPerFrontSqm * frontSqm + c.labor.hoursPerDrawer * drawers;
-  const lines = [
-    ["לוחות גוף", (2 * h * d + 2 * w * d + (n - 1) * h * d + shelfSqm) * waste * c.boardPerSqm[COLORS[s.body]]],
-    ["גב", frontSqm * waste * c.backPerSqm],
-    ["חזיתות", frontSqm * waste * (frontRate * (1 - mirror) + c.frontPerSqm["מראה"] * mirror)],
-    ["פרזול", s.doors * hw[s.type + "Door"] + drawers * hw.drawer + rails * hw.rail],
-    ["עבודה", hours * c.labor.ratePerHour],
-    ["הובלה והתקנה", c.deliveryAndInstall],
-  ].map(([name, v]) => [name, Math.round(v)]);
-  const cost = lines.reduce((a, [, v]) => a + v, 0), total = cost * (1 + c.markupRate) * (1 + c.vatRate);
-  const hundred = (v) => Math.round(v / 100) * 100;
-  return { lines, cost, total: Math.round(total), range: [hundred(total * (1 - c.rangeRate)), hundred(total * (1 + c.rangeRate))] };
-}
-
 // ---- Hebrew text -> changes. shortcut: fixed patterns, replaced by the real AI agent in PRD stage 2.
 const WORDS = { אחד: 1, אחת: 1, שני: 2, שתי: 2, שניים: 2, שתיים: 2, שלוש: 3, שלושה: 3, ארבע: 4, ארבעה: 4, חמש: 5, חמישה: 5, שש: 6, שישה: 6, שבע: 7, שבעה: 7, שמונה: 8, תשע: 9, תשעה: 9,
   עשר: 10, עשרה: 10, עשרים: 20, שלושים: 30, ארבעים: 40, חמישים: 50, שישים: 60, שבעים: 70, שמונים: 80, תשעים: 90, מאה: 100, מאתיים: 200, חצי: 0.5 };

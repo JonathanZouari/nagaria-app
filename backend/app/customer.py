@@ -2,17 +2,18 @@
 
 from datetime import UTC, datetime
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, BackgroundTasks, Depends, Header
 from postgrest.exceptions import APIError
 from pydantic import Field, StringConstraints, field_validator
 
-from app import links
+from app import links, mail
 from app.database import Workshop, database, required_env, workshop
 from app.draft import Change, changed, start
 from app.errors import ApiError
 from app.pricing import Quote, price
-from app.wardrobe import Strict, Text, Wardrobe, problems
+from app.wardrobe import Frozen, Strict, Text, Wardrobe, problems
 
 router = APIRouter(prefix="/api")
 Shop = Annotated[Workshop, Depends(workshop)]
@@ -44,6 +45,12 @@ class Contact(Strict):
         return None if isinstance(value, str) and not value.strip() else value
 
 
+class Decision(Frozen):
+    quote_id: UUID
+    approve: bool
+    note: Text(1000) | None = None
+
+
 def current_request(authorization: Annotated[str, Header()] = "") -> dict:
     code = authorization.removeprefix("Bearer ")
     if request_id := links.request_id(code):
@@ -63,20 +70,45 @@ def _draft(request: dict) -> Wardrobe:
     return Wardrobe.model_validate(request["draft_design"]["wardrobes"][0])
 
 
-def _must_be_buildable(w: Wardrobe, shop: Workshop) -> None:
+def must_be_buildable(w: Wardrobe, shop: Workshop) -> None:
     if found := problems(w, shop.catalog, shop.settings):
         raise ApiError(422, found[0].code, found[0].message, found[0].field)
 
 
 def _quote(w: Wardrobe, shop: Workshop) -> Quote:
-    _must_be_buildable(w, shop)
+    must_be_buildable(w, shop)
     return price(w, shop.catalog, shop.settings)
+
+
+def quote_payload(quote: Quote, shop: Workshop) -> dict:
+    """What the database saves with a version."""
+    low, high = quote.customer_range
+    lines = [
+        {
+            **line.model_dump(mode="json"),
+            "position": i,
+            "wardrobe_id": "w1",
+            "computed_amount": str(line.amount),
+        }
+        for i, line in enumerate(quote.lines, 1)
+    ]
+    return {
+        "markup_rate": str(shop.settings.markup_rate),
+        "vat_rate": str(shop.settings.vat_rate),
+        "range_low": low,
+        "range_high": high,
+        "subtotal": str(quote.subtotal),
+        "vat_amount": str(quote.vat),
+        "total": str(quote.total),
+        "lines": lines,
+    }
 
 
 @router.get("/config")
 def config(shop: Shop) -> dict:
-    fields = "id,category,name,material,color,thickness_mm,hardware_kind,tier"  # no prices
-    items = database().table("catalog_items").select(fields).eq("active", True).order("id")
+    # No prices. Inactive items are only for showing a wardrobe that already has them.
+    fields = "id,category,name,material,color,thickness_mm,hardware_kind,tier,active"
+    items = database().table("catalog_items").select(fields).order("id")
     return {
         "limits_mm": shop.settings.limits_mm,
         "items": items.execute().data,
@@ -94,14 +126,46 @@ def create_request(shop: Shop) -> dict:
 
 @router.get("/requests/me")
 def my_request(mine: Mine) -> dict:
-    return {"status": mine["status"], "draft": mine["draft_design"]}
+    """The customer sees the price that was sent, never costs, markup or an unsent correction."""
+    quote = None
+    if mine["status"] not in ("draft", "waiting_carpenter", "closed_lost"):
+        fields = (
+            "id,status,subtotal,vat_amount,total,valid_until,expired,design_versions(number,design)"
+        )
+        query = database().table("quotes").select(fields).eq("request_id", mine["id"])
+        rows = query.in_("status", ["sent", "approved"]).execute().data
+        if rows:
+            version = rows[0].pop("design_versions")
+            quote = {**rows[0], "wardrobe": version["design"]["wardrobes"][0]}
+    return {"status": mine["status"], "draft": mine["draft_design"], "quote": quote}
+
+
+@router.post("/requests/me/decision")
+def decide(decision: Decision, mine: Mine, later: BackgroundTasks) -> dict:
+    values = {
+        "p_request": mine["id"],
+        "p_quote": str(decision.quote_id),
+        "p_approve": decision.approve,
+        "p_note": None if decision.approve else decision.note,
+    }
+    try:
+        status = database().rpc("decide_quote", values).execute().data
+    except APIError as error:
+        if error.message == "expired":
+            raise ApiError(409, "expired", "תוקף ההצעה נגמר. אפשר לבקש הצעה מעודכנת") from None
+        if error.message == "changed_meanwhile":
+            text = "ההצעה השתנתה בינתיים. טענו את העמוד מחדש"
+            raise ApiError(409, "changed_meanwhile", text) from None
+        raise
+    later.add_task(mail.notify, "approved" if decision.approve else "change")
+    return {"status": status}
 
 
 @router.patch("/requests/me/draft")
 def change_draft(change: Change, mine: Mine, shop: Shop) -> dict:
     before = _draft(mine)
     after = changed(before, change, shop)
-    _must_be_buildable(after, shop)
+    must_be_buildable(after, shop)
     draft = {"wardrobes": [after.model_dump()]}
     saved = (
         database()
@@ -126,32 +190,13 @@ def confirm(mine: Mine, shop: Shop) -> dict:
 
 
 @router.post("/requests/me/submit")
-def submit(contact: Contact, mine: Mine, shop: Shop) -> dict:
+def submit(contact: Contact, mine: Mine, shop: Shop, later: BackgroundTasks) -> dict:
     quote = _quote(_draft(mine), shop)
-    lines = [
-        {
-            **line.model_dump(mode="json"),
-            "position": i,
-            "wardrobe_id": "w1",
-            "computed_amount": str(line.amount),
-        }
-        for i, line in enumerate(quote.lines, 1)
-    ]
-    low, high = quote.customer_range
     payload = {
         "p_request": mine["id"],
         "p_contact": contact.model_dump(),
         "p_design": mine["draft_design"],
-        "p_quote": {
-            "markup_rate": str(shop.settings.markup_rate),
-            "vat_rate": str(shop.settings.vat_rate),
-            "range_low": low,
-            "range_high": high,
-            "subtotal": str(quote.subtotal),
-            "vat_amount": str(quote.vat),
-            "total": str(quote.total),
-            "lines": lines,
-        },
+        "p_quote": quote_payload(quote, shop),
     }
     try:
         version = database().rpc("submit_request", payload).execute().data
@@ -161,4 +206,5 @@ def submit(contact: Contact, mine: Mine, shop: Shop) -> dict:
         if error.message == "draft_changed":
             raise changed_meanwhile() from None
         raise
+    later.add_task(mail.notify, "new")
     return {"status": "waiting_carpenter", "version": version}

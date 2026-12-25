@@ -1,9 +1,9 @@
 // The backend: it alone checks limits, computes prices and saves. Sizes there are in millimetres.
 const OFFLINE = "לא הצלחנו לשמור. הארון נשאר כאן, ואפשר לנסות שוב.";
 
-async function call(method, path, { code, body } = {}) {
+export async function call(method, path, { code, body } = {}) {
   const headers = { ...(body && { "Content-Type": "application/json" }), ...(code && { Authorization: `Bearer ${code}` }) };
-  const reply = await fetch("/api" + path, { method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000), keepalive: method === "DELETE" }).catch(() => null);
+  const reply = await fetch("/api" + path, { method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000), keepalive: path.endsWith("/voice") && method === "DELETE" }).catch(() => null);
   if (reply?.status === 204) return null;
   const data = await reply?.json().catch(() => null);
   if (!reply?.ok || !data) throw Object.assign(new Error(data?.error?.message ?? OFFLINE), { code: data?.error?.code ?? "offline" });
@@ -11,15 +11,16 @@ async function call(method, path, { code, body } = {}) {
 }
 
 let config = null;
-export async function getConfig() {
-  config ??= await call("GET", "/config");
+export async function getConfig(fresh = false) {
+  if (fresh || !config) config = await call("GET", "/config");
   return config;
 }
 
 export const limitsCm = ({ limits_mm }) => Object.fromEntries(Object.entries(limits_mm).map(([type, limits]) =>
   [type, Object.fromEntries(Object.entries(limits).map(([k, range]) => [k.replace(/_w/, "W"), range.map((v) => v / 10)]))]));
 
-export function toWardrobe(s, { items }) {
+export function toWardrobe(s, { items: all }) {
+  const items = all.filter((i) => i.active);
   const id = (category, fits) => items.find((i) => i.category === category && fits(i))?.id;
   const tier = s.soft ? "soft" : "basic", hardware = (kind) => id("hardware", (i) => i.hardware_kind === kind && i.tier === tier);
   const body = items.find((i) => i.category === "body" && i.color === s.body);
@@ -30,6 +31,17 @@ export function toWardrobe(s, { items }) {
     fronts: Array.from({ length: s.doors }, (_, i) => ({ item_id: s.mirror && i === 0 ? mirror : front })), // right to left
     hardware: { door: hardware(s.type + "_door"), drawer: hardware("drawer"), rail: hardware("rail") },
     sections: s.sections.map((q) => ({ width_mm: Math.round(q.width * 10), shelves: q.shelves, drawers: q.drawers, rails: q.rails })),
+  };
+}
+
+// The other way: a saved wardrobe as the screens draw it.
+export function fromWardrobe(w, { items }) {
+  const find = (id) => items.find((i) => i.id === id), fronts = w.fronts.map((f) => find(f.item_id)), mirror = (i) => i?.material === "מראה";
+  return {
+    type: w.type, width: w.width_mm / 10, height: w.height_mm / 10, depth: w.depth_mm / 10, doors: w.door_count,
+    body: find(w.body.item_id)?.color ?? "לבן", front: fronts.find((i) => i && !mirror(i))?.color ?? "לבן",
+    mirror: fronts.some(mirror), soft: find(w.hardware.door)?.tier === "soft",
+    sections: w.sections.map((q) => ({ width: q.width_mm / 10, shelves: q.shelves, drawers: q.drawers, rails: q.rails })),
   };
 }
 

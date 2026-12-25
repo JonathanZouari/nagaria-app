@@ -55,7 +55,13 @@
   </aside>
 </main>
 
-<main id="workshop" class="page" aria-label="מסך הנגר" hidden><div class="boardhead"><h1>בקשות</h1><p class="note">זו הדגמה: הבקשות והמחירים סינתטיים. בקשה שנשלחת ממסך התכנון נשמרת בשרת, ועוד לא מופיעה כאן.</p></div><div class="board" id="board"></div></main>
+<main id="workshop" class="page" aria-label="מסך הנגר" hidden>
+  <div class="boardhead"><h1>מסך הנגר</h1><p class="warn">המסך פתוח לכולם עד שתהיה כניסה מאובטחת. להזין כאן רק פרטים מומצאים.</p>
+    <div class="acts" role="group" aria-label="תצוגה"><button type="button" class="plain" id="wBoard" aria-pressed="true">בקשות</button><button type="button" class="plain" id="wPrices" aria-pressed="false">מחירון והגדרות</button><button type="button" class="plain" id="wLink">שליחת קישור בווטסאפ</button></div>
+    <p id="wState" role="status"></p></div>
+  <div id="wBody"></div>
+</main>
+<main id="quote" class="page quote" aria-label="ההצעה שלכם" hidden></main>
 <dialog id="dlg" aria-label="פרטי הארון"></dialog>
 <script type="module" src="app.js"></script>
 </body>

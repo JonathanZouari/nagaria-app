@@ -12,11 +12,11 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Header, Response
+from fastapi import APIRouter, BackgroundTasks, Header, Response
 from postgrest.exceptions import APIError
 from pydantic import Field
 
-from app import agent
+from app import agent, mail
 from app.customer import Mine, Phone, Shop, not_a_draft
 from app.database import database, required_env
 from app.errors import ApiError
@@ -169,7 +169,7 @@ def save_message(message: Message, mine: Mine) -> dict:
 
 
 @router.post("/call")
-def ask_for_callback(callback: Callback, mine: Mine) -> dict:
+def ask_for_callback(callback: Callback, mine: Mine, later: BackgroundTasks) -> dict:
     change = {
         "needs_call_reason": callback.reason,
         "phone": callback.phone,
@@ -184,4 +184,5 @@ def ask_for_callback(callback: Callback, mine: Mine) -> dict:
     if not mine["needs_call_reason"]:  # asking again only corrects the details
         event = {"request_id": mine["id"], "type": "needs_call", "actor": "customer"}
         database().table("request_events").insert(event).execute()
+        later.add_task(mail.notify, "call")
     return {"saved": True}

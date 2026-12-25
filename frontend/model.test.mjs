@@ -1,8 +1,8 @@
 // node model.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { limitsCm, toWardrobe } from "./api.js";
-import { START, T, agentChange, agentState, inner, parse, apply, change, parts, price, setSectionCount, setSectionWidth, fitSections } from "./model.js";
+import { limitsCm, fromWardrobe, toWardrobe } from "./api.js";
+import { START, T, agentChange, agentState, inner, parse, apply, change, parts, setSectionCount, setSectionWidth } from "./model.js";
 const c = JSON.parse(readFileSync(new URL("catalog.json", import.meta.url), "utf8"));
 const cases = [
   ["ארון הזזה, רוחב שני מטר, גובה שתיים ארבעים, עומק שישים, עם ארבע מגירות", { width: 200, height: 240, depth: 60, drawers: 4, type: "sliding" }],
@@ -24,10 +24,6 @@ assert.equal(change(START, { type: "hinged" }, c).spec.depth, 60);
 const r = apply(START, parse("רוחב 500, גובה 250"), c); assert.equal(r.spec.height, 250); assert.equal(r.spec.width, 200); assert.ok(r.problem);
 for (const s of [START, wide.spec, setSectionCount(START, 4), change(START, { type: "hinged" }, c).spec, change(START, { height: 180 }, c).spec])
   for (const p of parts(s)) { assert.ok(p.size.every((v) => v > 0), p.name); assert.ok(p.pos[1] - p.size[1] / 2 >= -1e-6 && p.pos[1] + p.size[1] / 2 <= s.height / 100 + 1e-6, p.name + " leaves the wardrobe"); }
-assert.ok(price(wide.spec, c).total > price(START, c).total);
-// Same wardrobe as SYN-01 in the synthetic data must cost the same.
-const syn = fitSections({ ...START, front: "לבן", mirror: false, sections: [1, 2].map((i) => ({ width: 1, shelves: i === 1 ? 2 : 3, drawers: i === 1 ? 4 : 0, rails: 1 })) });
-assert.ok(Math.abs(price(syn, c).cost - 7455) < 25, "price drifted from the synthetic data: " + price(syn, c).cost);
 // Every width the site allows must reach the backend with sections it accepts.
 for (const type of ["sliding", "hinged"]) for (let width = c.limitsCm[type].width[0]; width <= 400; width++) {
   const { spec } = change({ ...START, type }, { width }, c), w = toWardrobe(spec, { items: [] });
@@ -39,7 +35,7 @@ const items = [
   ...["לבן", "אגוז"].map((color) => ({ id: "body " + color, category: "body", color, thickness_mm: 17 })), { id: "back", category: "back" },
   ...["לבן", "אגוז"].map((color) => ({ id: "front " + color, category: "front", color })), { id: "mirror", category: "front", material: "מראה" },
   ...["basic", "soft"].flatMap((tier) => ["sliding_door", "hinged_door", "drawer", "rail"].map((k) => ({ id: `${k} ${tier}`, category: "hardware", hardware_kind: k, tier }))),
-];
+].map((i) => ({ ...i, active: true }));
 const sent = toWardrobe({ ...START, type: "hinged", doors: 4, soft: true }, { items });
 assert.deepEqual(sent.fronts.map((f) => f.item_id), ["mirror", "front אגוז", "front אגוז", "front אגוז"]); // right to left
 assert.ok(parts({ ...START, doors: 4 }).find((p) => p.mat === "mirror").pos[0] > 0, "the mirror is drawn on the right");
@@ -57,4 +53,11 @@ assert.equal(agentChange(START, { sections: Array(9).fill(three[0]) }, c).spec, 
 assert.deepEqual(agentChange(START, { front_color: "<b>שחור", type: "x" }, c).set, []);
 const narrow = agentChange(START, { sections: [{ ...three[0], width_cm: 10 }, three[1]] }, c); ok(narrow.spec); assert.equal(narrow.problems.length, 1);
 assert.deepEqual(agentState(START, new Set(["width", "type"])).missing, ["height_cm", "depth_cm", "doors", "body_color", "front_color", "mirror", "soft_close", "sections"]);
-console.log("ok", price(START, c).range, T);
+const small = [{ id: "b", category: "body", color: "לבן", thickness_mm: 17 }, { id: "k", category: "back" }, { id: "w", category: "front", color: "אגוז" }, { id: "m", category: "front", material: "מראה" },
+  ...["sliding_door", "drawer", "rail"].map((k) => ({ id: k, category: "hardware", hardware_kind: k, tier: "basic" }))].map((i) => ({ ...i, active: true }));
+assert.deepEqual(fromWardrobe(toWardrobe(START, { items: small }), { items: small }), START);
+// A discontinued material is still shown by its own name, and never chosen again.
+const gone = small.map((i) => ({ ...i, active: i.id !== "w" }));
+assert.equal(fromWardrobe(toWardrobe(START, { items: small }), { items: gone }).front, "אגוז");
+assert.equal(toWardrobe(START, { items: gone }).fronts[1].item_id, undefined);
+console.log("ok", T);
