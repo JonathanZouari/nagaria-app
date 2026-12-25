@@ -180,7 +180,10 @@ panel.addEventListener("click", (e) => {
   const before = errors, v = b.dataset.v, asked = pending;
   document.activeElement.blur(); b.focus();
   const refused = Object.keys(errors).some((k) => errors[k] !== before[k]);
-  if (refused || !b.isConnected || b.dataset.v !== v || (b.closest("#ready") && pending !== asked)) e.stopPropagation(); // the button no longer means what was clicked
+  if (refused || !b.isConnected || b.dataset.v !== v || (b.closest("#ready") && pending !== asked)) { // the button no longer means what was clicked
+    e.stopPropagation();
+    if (b.closest("#ready") || !b.isConnected) queueMicrotask(() => { if (document.activeElement === document.body) ($("ready").querySelector("button") ?? $("finish")).focus(); });
+  }
 }, true);
 function paintView() {
   $("sum").textContent = `${spec.type === "sliding" ? "ארון הזזה" : "ארון פתיחה"} ${spec.width} × ${spec.height} × ${spec.depth} ס״מ`;

@@ -65,7 +65,7 @@ export function doorsFor(s, c) {
 export function change(s, part, c) {
   let next = { ...s, ...part };
   if ("front" in part) next = { ...next, fronts: null };
-  else if (s.fronts && "mirror" in part && part.mirror !== s.fronts.includes(MIRROR)) next = { ...next, fronts: s.fronts.map((f, i) => (part.mirror ? (i === 0 ? MIRROR : f) : f === MIRROR ? s.front : f)) };
+  else if (s.fronts && "mirror" in part && part.mirror !== frontsOf(s).includes(MIRROR)) next = { ...next, fronts: frontsOf(s).map((f, i) => (part.mirror ? (i === 0 ? MIRROR : f) : f === MIRROR ? s.front : f)) };
   if (part.type && part.type !== s.type) {
     const [lo, hi] = c.limitsCm[part.type].depth;
     next = { ...next, depth: Math.min(hi, Math.max(lo, next.depth)) };

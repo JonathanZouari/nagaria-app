@@ -83,6 +83,7 @@ test("a refused size never blocks the summary after it was corrected in words", 
   await page.locator("#c-width").fill("250"); // the question moves on, so the old answer is not used
   await page.locator("#ready").getByRole("button", { name: "200" }).click();
   await expect(page.locator("#cells caption")).toContainText("250 × 240");
+  await expect(page.locator("#ready button").first()).toBeFocused();
   await page.locator("#s-shelves").fill("99");
   await page.locator("#s-shelves").press("Enter");
   await expect(page.locator("#s-shelves")).toHaveValue("8");
