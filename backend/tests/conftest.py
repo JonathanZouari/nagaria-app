@@ -6,6 +6,7 @@ import subprocess
 import pytest
 from fastapi.testclient import TestClient
 
+from app.database import database
 from app.main import app
 
 URL = "http://127.0.0.1:26421"  # fixed on purpose: tests must never reach a hosted project
@@ -34,6 +35,19 @@ def environment(monkeypatch, local_keys):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)  # tests never call the real service
 
 
+made = []  # requests these tests opened
+
+
+@pytest.fixture(autouse=True)
+def leave_nothing_behind(environment):
+    """Left-over calls would count against today's limit for whoever tries the site here."""
+    yield
+    if made:
+        database().table("requests").delete().in_("id", made).execute()
+        made.clear()
+
+
 def opened():
     code = api.post("/api/requests").json()["link_code"]
+    made.append(code.partition(".")[0])
     return {"Authorization": f"Bearer {code}"}, code.partition(".")[0]
