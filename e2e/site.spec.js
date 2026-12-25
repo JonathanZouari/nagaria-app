@@ -102,6 +102,15 @@ test("an impossible height is refused and explained", async ({ page }) => {
   await expect(page.locator("#c-height")).toHaveValue("500"); // stays until it is corrected
 });
 
+test("scrolling the home page opens the wardrobe", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#stage")).toHaveClass(/ready/);
+  const open = () => page.locator("#stage").evaluate((el) => +el.style.getPropertyValue("--e"));
+  expect(await open()).toBe(0);
+  await page.locator("#scroller").evaluate((el) => scrollTo(0, el.offsetTop + (el.offsetHeight - innerHeight) / 2));
+  await expect.poll(open).toBeGreaterThan(0.5);
+});
+
 test("the site reaches its own backend", async ({ request }) => {
   const reply = await request.get("/api/health");
   expect(reply.status()).toBe(200);
