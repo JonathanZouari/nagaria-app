@@ -6,7 +6,7 @@ from typing import Annotated
 from uuid import uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from postgrest.exceptions import APIError
 from storage3.exceptions import StorageException
 
@@ -55,6 +55,12 @@ def remove_ownerless() -> None:
     remove(query.lt("created_at", old).limit(500).execute().data)
 
 
+def _detach(request_id: str, except_for: str | None = None) -> None:
+    """Without an owner first: whatever is not deleted now, the daily run deletes."""
+    query = database().table("files").update({"request_id": None}).eq("request_id", request_id)
+    remove((query.neq("id", except_for) if except_for else query).execute().data)
+
+
 def of(request_id: str) -> list[dict]:
     query = database().table("files").select("id,storage_key").eq("request_id", request_id)
     return query.order("created_at").execute().data
@@ -73,7 +79,7 @@ def add_photo(mine: Mine, photo: Annotated[bytes, Depends(_jpeg)]) -> dict:
     """A new photo replaces the previous one."""
     if mine["status"] != "draft":
         raise not_a_draft()
-    before, files = of(mine["id"]), database().table("files")
+    files = database().table("files")
     row = {"kind": "wall", "storage_key": f"{uuid4()}.jpg"}
     row = files.insert(row).execute().data[0]
     try:
@@ -82,5 +88,13 @@ def add_photo(mine: Mine, photo: Annotated[bytes, Depends(_jpeg)]) -> dict:
         logger.error("Saving a photo failed: %s", type(error).__name__)
         raise ApiError(503, "unavailable", "התמונה לא נשמרה. נסו שוב, או שלחו בלי תמונה") from None
     database().table("files").update({"request_id": mine["id"]}).eq("id", row["id"]).execute()
-    remove(before)
+    _detach(mine["id"], except_for=row["id"])
     return {"id": row["id"]}
+
+
+@router.delete("/files", status_code=204)
+def remove_photo(mine: Mine) -> Response:
+    if mine["status"] != "draft":
+        raise not_a_draft()
+    _detach(mine["id"])
+    return Response(status_code=204)

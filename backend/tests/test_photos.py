@@ -36,6 +36,24 @@ def test_a_photo_reaches_only_the_workshop_and_a_new_one_replaces_it():
     assert api.post("/api/requests/me/files", content=JPEG).status_code == 401
 
 
+def test_a_photo_can_be_taken_back_until_it_is_sent():
+    me, request_id = opened()
+    send(me)
+    assert api.delete("/api/requests/me/files", headers=me).status_code == 204
+    assert photos.of(request_id) == []
+
+
+def test_a_replaced_photo_is_deleted_later_when_the_storage_fails(monkeypatch):
+    me, request_id = opened()
+    send(me)
+    [first] = photos.of(request_id)
+    monkeypatch.setattr(photos, "remove", lambda rows: None)
+    assert send(me).status_code == 201
+    assert len(photos.of(request_id)) == 1
+    row = database().table("files").select("request_id").eq("id", first["id"]).execute().data[0]
+    assert row["request_id"] is None  # the daily run takes it from here
+
+
 def test_other_files_and_big_files_are_refused():
     me, request_id = opened()
     assert send(me, b"<svg onload=alert(1)>").status_code == 422

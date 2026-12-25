@@ -132,3 +132,27 @@ test("a customer can ask for a change, and a bad link says so", async ({ page })
   await page.goto("/#quote/wrong");
   await expect(page.getByRole("alert")).toContainText("הקישור לא תקין");
 });
+
+test("sending again after a lost answer still gives the personal link", async ({ page }) => {
+  await page.goto("/#plan");
+  await page.locator("#finish").click();
+  await page.locator("#yes").click();
+  await page.locator("#who").fill(name);
+  await page.locator("#tel").fill("050-5550101");
+  await page.locator("#city").fill("x");
+  await page.locator("#floor").fill("1");
+  await page.locator("#wall").setInputFiles({ name: "bad.heic", mimeType: "image/heic", buffer: Buffer.from("not a photo") });
+  await page.locator("#send .go").click();
+  await expect(page.locator("#dlg")).toContainText("לא הצלחנו לפתוח את התמונה");
+  await page.locator("#noWall").click();
+  await expect(page.locator("#wall")).toBeFocused();
+  await page.locator("#wall").setInputFiles("frontend/work1.webp");
+  await page.route("**/api/requests/me/submit", async (r) => { await r.fetch(); await r.abort(); }, { times: 1 }); // saved, but the answer is lost
+  await page.locator("#send .go").click();
+  await expect(page.locator("#dlg")).toContainText("לא הצלחנו לשמור");
+  await page.locator("#send .go").click();
+  const link = await page.locator("#mine").getAttribute("href");
+  const id = link.split("/").at(-1).split(".")[0];
+  await page.request.post(`/api/workshop/requests/${id}/status`, { data: { seen_status: "waiting_carpenter", to: "closed_lost", lost_reason: "other" } });
+  expect((await page.request.delete(`/api/workshop/requests/${id}/personal-data`)).ok()).toBe(true);
+});

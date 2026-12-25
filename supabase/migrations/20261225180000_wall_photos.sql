@@ -1,6 +1,7 @@
 -- One optional photo of the wall, in private storage. Only the backend reads it.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('wall', 'wall', false, 10485760, array['image/jpeg']);
+values ('wall', 'wall', false, 10485760, array['image/jpeg'])
+on conflict (id) do nothing;
 
 create table public.files (
   id uuid primary key default gen_random_uuid(),

@@ -1,5 +1,5 @@
 import { MIRROR, START, DIMS, COLORS, parse, apply, change, doorsFor, fitSections, frontsOf, agentChange, agentState, sectionCounts, setSectionCount, setSectionWidth } from "./model.js";
-import { askForCall, closeCall, colorsOf, getConfig, limitsCm, openCall, priceRange, saveDraft, saveMessage, submitRequest, uploadPhoto } from "./api.js";
+import { askForCall, closeCall, colorsOf, getConfig, limitsCm, openCall, priceRange, removePhoto, saveDraft, saveMessage, submitRequest, uploadPhoto } from "./api.js";
 import { startCall } from "./voice.js";
 import { $, attempt, difference, drawing, facts, nis, personalLink, repaint, root, store, table } from "./common.js";
 import { onStill } from "./access.js";
@@ -331,7 +331,7 @@ $("talk").onclick = () => {
 };
 addEventListener("pagehide", () => hangUp?.());
 // ---- summary, then the backend checks and saves, then the customer sends
-let summaryOf = null, answered = false, typed = {}, photo = null; // typed: a new summary must not lose the contact details
+let summaryOf = null, answered = false, typed = {}, photo = null, photoSent = false; // typed: a new summary must not lose the contact details
 $("dlg").addEventListener("close", () => { summaryOf = null; });
 function openSummary() {
   const s = spec, box = $("dlg"); summaryOf = s; answered = false;
@@ -342,16 +342,17 @@ function openSummary() {
   $("yes").onclick = () => attempt($("yes"), async () => {
     const after = $("after"), code = await saveDraft(s, request.code, remember), range = await priceRange(code);
     if (!after.isConnected) return null; // the customer went back and opened a newer summary
-    after.innerHTML = `${range ? `<p class="total" tabindex="-1">${range[0].toLocaleString("he-IL")} עד ${nis(range[1])}</p><p>הערכה בלבד. המחיר הסופי ייקבע אחרי בדיקה ומדידה.</p>` : '<p class="total" tabindex="-1">המחיר יגיע מהנגר</p><p>הנגר יבדוק את הארון ויחזור אליכם עם הצעה.</p>'}<form id="send"><label>שם<input id="who" required pattern=".*\\S.*" title="שם" maxlength="40" autocomplete="name"></label><label>טלפון<input id="tel" type="tel" required minlength="8" maxlength="20" pattern="[+]?[0-9][0-9 \\-]{7,18}" title="ספרות, רווחים ומקפים" autocomplete="tel"></label><label>עיר<input id="city" required pattern=".*\\S.*" title="שם העיר" maxlength="60" autocomplete="address-level2"></label><label>קומה<input id="floor" type="number" required min="-5" max="100"></label><label class="check"><input id="lift" type="checkbox"> יש מעלית בבניין</label><label>הערות, לא חובה<input id="notes" maxlength="1000"></label><label>תמונה של הקיר, לא חובה. רק הנגר יראה אותה<input id="wall" type="file" accept="image/*"></label><p id="wallName" class="note"></p><div class="acts"><button type="submit" class="go">שליחה לנגר</button></div></form>`;
+    after.innerHTML = `${range ? `<p class="total" tabindex="-1">${range[0].toLocaleString("he-IL")} עד ${nis(range[1])}</p><p>הערכה בלבד. המחיר הסופי ייקבע אחרי בדיקה ומדידה.</p>` : '<p class="total" tabindex="-1">המחיר יגיע מהנגר</p><p>הנגר יבדוק את הארון ויחזור אליכם עם הצעה.</p>'}<form id="send"><label>שם<input id="who" required pattern=".*\\S.*" title="שם" maxlength="40" autocomplete="name"></label><label>טלפון<input id="tel" type="tel" required minlength="8" maxlength="20" pattern="[+]?[0-9][0-9 \\-]{7,18}" title="ספרות, רווחים ומקפים" autocomplete="tel"></label><label>עיר<input id="city" required pattern=".*\\S.*" title="שם העיר" maxlength="60" autocomplete="address-level2"></label><label>קומה<input id="floor" type="number" required min="-5" max="100"></label><label class="check"><input id="lift" type="checkbox"> יש מעלית בבניין</label><label>הערות, לא חובה<input id="notes" maxlength="1000"></label><label>תמונה של הקיר, לא חובה. רק הנגר יראה אותה<input id="wall" type="file" accept="image/*" aria-describedby="wallName"></label><p id="wallName" class="note"></p><button type="button" class="plain" id="noWall">הסרת התמונה</button><div class="acts"><button type="submit" class="go">שליחה לנגר</button></div></form>`;
     after.querySelector(".total").focus();
     const form = $("send");
     for (const i of form.querySelectorAll("input")) if (i.id in typed) i[i.type === "checkbox" ? "checked" : "value"] = typed[i.id];
-    const named = () => { $("wallName").textContent = photo ? `נבחרה תמונה: ${photo.name}` : ""; }; named();
+    const named = () => { $("wallName").textContent = photo ? `נבחרה תמונה: ${photo.name}` : ""; $("noWall").hidden = !photo; }; named();
+    $("noWall").onclick = () => { photo = null; $("wall").value = ""; named(); $("wall").focus(); };
     form.oninput = ({ target: t }) => { if (t.type === "file") { photo = t.files[0] ?? null; return named(); } typed = { ...typed, [t.id]: t.type === "checkbox" ? t.checked : t.value }; };
     form.onsubmit = (e) => { e.preventDefault(); attempt(form.querySelector(".go"), async () => {
-      if (photo) await uploadPhoto(code, photo);
+      if (photo) { await uploadPhoto(code, photo); photoSent = true; } else if (photoSent) { await removePhoto(code); photoSent = false; }
       await submitRequest(code, { contact_name: $("who").value, phone: $("tel").value, city: $("city").value, floor: +$("floor").value, has_elevator: $("lift").checked, customer_notes: $("notes").value });
-      hangUp?.(); request.code = ""; summaryOf = null; typed = {}; photo = null;
+      hangUp?.(); request.code = ""; summaryOf = null; typed = {}; photo = null; photoSent = false;
       if (!form.isConnected) return say("הבקשה הקודמת נשלחה לנגר.");
       box.innerHTML = '<h2 id="sent" tabindex="-1">הבקשה נשלחה לנגר</h2><p>הנגר יבדוק את הארון ויחזור אליכם בטלפון.</p><p>זה הקישור האישי שלכם. בו תראו את ההצעה כשתהיה מוכנה:</p><p><a id="mine"></a></p><div class="acts"><button type="button" class="plain" id="copy">העתקת הקישור</button><button type="button" class="go" id="shut">סגירה</button></div>';
       $("mine").href = $("mine").textContent = personalLink(code); $("sent").focus();

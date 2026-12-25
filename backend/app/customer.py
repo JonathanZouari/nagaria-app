@@ -121,6 +121,7 @@ def config(shop: Shop) -> dict:
 def create_request(shop: Shop, x_real_ip: Annotated[str, Header()] = "") -> dict:
     required_env("LINK_SECRET")  # before saving: a draft without a link is lost
     if caller := links.caller(x_real_ip):
+        # shortcut: calls at the same moment can pass together. Count in SQL if it is abused.
         since = (datetime.now(UTC) - timedelta(days=1)).isoformat()
         query = database().table("requests").select("id").eq("caller", caller)
         if len(query.gt("created_at", since).execute().data) >= MAX_OPENED_PER_CALLER:

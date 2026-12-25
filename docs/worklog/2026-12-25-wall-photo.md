@@ -20,7 +20,7 @@ The customer can add one optional photo of the wall, and the carpenter sees it w
 Backend, browser, accessibility and logic tests pass. The whole journey now includes a real upload to local storage.
 
 ## What did not work
-Nothing worth repeating.
+An independent review found that a lost answer after sending with a photo locked the customer out of the personal link. Fixed, with a test that loses the answer on purpose.
 
 ## Next step
 Check the upload on phones. Photos in the HEIC format open only in browsers that support it.

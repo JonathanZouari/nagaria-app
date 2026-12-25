@@ -72,13 +72,17 @@ export const closeCall = (code) => call("DELETE", "/requests/me/voice", { code }
 export const saveMessage = (code, body) => call("POST", "/requests/me/messages", { code, body });
 export const askForCall = (code, body) => call("POST", "/requests/me/call", { code, body });
 
+// Already sent means that the answer to the first try was lost: sending again then only fetches it.
+const photoCall = (method, options) => call(method, "/requests/me/files", options).catch((e) => { if (e.code !== "already_submitted") throw e; });
+export const removePhoto = (code) => photoCall("DELETE", { code });
+
 // Drawn again as a smaller JPEG. That also removes the place and time that phones hide inside a photo.
 export async function uploadPhoto(code, file) {
   const picture = await createImageBitmap(file).catch(() => { throw new Error("לא הצלחנו לפתוח את התמונה. אפשר לבחור תמונה אחרת, או לשלוח בלי תמונה."); });
   const scale = Math.min(1, 2000 / Math.max(picture.width, picture.height)), canvas = document.createElement("canvas");
   canvas.width = Math.round(picture.width * scale); canvas.height = Math.round(picture.height * scale);
   canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
-  await call("POST", "/requests/me/files", { code, body: await new Promise((done) => { canvas.toBlob(done, "image/jpeg", 0.85); }) });
+  await photoCall("POST", { code, body: await new Promise((done) => { canvas.toBlob(done, "image/jpeg", 0.85); }) });
 }
 
 export async function submitRequest(code, contact) {
