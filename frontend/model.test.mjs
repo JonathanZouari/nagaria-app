@@ -54,6 +54,7 @@ const three = [{ width_cm: 60, shelves: 2, drawers: 0, rail: true }, { shelves: 
 const b = agentChange(START, { width_cm: 270, sections: three }, c); ok(b.spec);
 assert.deepEqual(b.problems, []); assert.equal(b.spec.sections[0].width, 60); assert.equal(b.spec.sections[1].width, b.spec.sections[2].width); assert.equal(b.spec.sections[1].shelves, 8);
 assert.equal(agentChange(START, { sections: Array(9).fill(three[0]) }, c).spec, START);
+assert.deepEqual(agentChange(START, { front_color: "<b>שחור", type: "x" }, c).set, []);
 const narrow = agentChange(START, { sections: [{ ...three[0], width_cm: 10 }, three[1]] }, c); ok(narrow.spec); assert.equal(narrow.problems.length, 1);
 assert.deepEqual(agentState(START, new Set(["width", "type"])).missing, ["height_cm", "depth_cm", "doors", "body_color", "front_color", "mirror", "soft_close", "sections"]);
 console.log("ok", price(START, c).range, T);

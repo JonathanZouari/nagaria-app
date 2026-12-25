@@ -122,8 +122,11 @@ def tools(shop: Workshop) -> list[dict]:
         function(
             "request_callback",
             "פותח על המסך טופס קצר לבקשת שיחה מהנגר.",
-            {"reason": {"type": "string", "enum": reasons}},
-            ["reason"],
+            {
+                "reason": {"type": "string", "enum": reasons},
+                "summary": {"type": "string", "description": "לנגר, במשפט או שניים: מה הלקוח רוצה"},
+            },
+            ["reason", "summary"],
         ),
     ]
 

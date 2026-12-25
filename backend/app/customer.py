@@ -47,7 +47,7 @@ class Contact(Strict):
 def current_request(authorization: Annotated[str, Header()] = "") -> dict:
     code = authorization.removeprefix("Bearer ")
     if request_id := links.request_id(code):
-        fields = "id,status,draft_design,link_version,last_activity_at"
+        fields = "id,status,draft_design,link_version,last_activity_at,needs_call_reason"
         rows = database().table("requests").select(fields).eq("id", request_id).execute().data
         if rows and links.opens(code, request_id, rows[0]["link_version"]):
             return rows[0]

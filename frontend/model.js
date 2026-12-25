@@ -247,12 +247,14 @@ function agentSections(s, given) {
   return { spec: fitSections({ ...s, sections }), problem: `רוחב תא צריך להיות בין ${SECTION[0]} ל-${SECTION[1]} ס״מ, ולכן התאים נשארו שווים ברוחב.` };
 }
 
+const CHOICES = { type: ["sliding", "hinged"], body: ["לבן", "אלון", "אגוז"], front: Object.keys(COLORS), mirror: [true, false], soft: [true, false] };
 // Every value stands alone: one impossible size does not cancel the rest of the sentence.
 export function agentChange(s, args, c) {
   const problems = [], set = []; let spec = s;
   for (const [name, key] of Object.entries(AGENT)) {
     const v = args[name];
     if (v === undefined || v === null) continue;
+    if (CHOICES[key] && !CHOICES[key].includes(v)) { problems.push(`${v} לא זמין. אפשר לבחור: ${CHOICES[key].join(", ")}.`); continue; }
     if (key === "sections") {
       const r = agentSections(spec, v);
       if (r.problem) problems.push(r.problem);

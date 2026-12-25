@@ -1,6 +1,7 @@
 """Voice calls, with OpenAI replaced by a recorder: tests cost nothing."""
 
 from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -14,10 +15,13 @@ OFFER = {"sdp": "v=0 offer", "notice_shown": True}
 
 class OpenAI:
     def __init__(self):
+        self.meanwhile = None
         self.calls, self.status, self.location = [], 201, "/v1/realtime/calls/rtc_test1"
 
     def post(self, url, **options):
         self.calls.append((url, options))
+        if self.meanwhile and not url.endswith("/hangup"):
+            self.meanwhile()
         if self.status is None:
             raise httpx.ConnectTimeout("slow")
         return httpx.Response(self.status, text="v=0 answer", headers={"Location": self.location})
@@ -109,6 +113,36 @@ def test_three_calls_per_request_even_at_once():
     assert codes == [201, 201, 201, 429, 429]
 
 
+def test_giving_up_while_it_opens_leaves_no_live_call(openai):
+    me, request_id = opened()
+    openai.meanwhile = lambda: api.delete("/api/requests/me/voice", headers=me)
+    for _ in range(3):
+        assert start(me).json()["error"]["code"] == "call_cancelled"
+        assert openai.calls[-1][0].endswith("/hangup")
+    assert start(me).json()["error"]["code"] == "too_many_for_request"  # each one cost money
+
+
+def test_one_address_cannot_use_up_all_the_calls():
+    from_there = {"X-Real-IP": f"203.0.113.7-{uuid4()}"}
+    codes = []
+    for _ in range(4):
+        me, _ = opened()
+        codes += [start({**me, **from_there}).status_code for _ in range(3)]
+    assert codes == [201] * 10 + [429] * 2
+    me, _ = opened()
+    assert start({**me, "X-Real-IP": f"other-{uuid4()}"}).status_code == 201
+
+
+def test_a_transcript_cannot_grow_forever(monkeypatch):
+    monkeypatch.setattr(voice, "MAX_MESSAGES", 2)
+    me, _ = opened()
+    line = {"role": "agent", "text": "x", "conversation_id": start(me).json()["conversation_id"]}
+    send = lambda n: api.post(  # noqa: E731
+        "/api/requests/me/messages", json={**line, "position": n}, headers=me
+    )
+    assert [send(n).status_code for n in range(3)] == [201, 201, 409]
+
+
 def test_the_daily_limit_covers_everyone(monkeypatch):
     me, _ = opened()
     monkeypatch.setenv("VOICE_CALLS_PER_DAY", "0")
@@ -122,7 +156,7 @@ def test_a_failed_call_is_explained_and_not_counted(openai, status, location):
     for _ in range(4):
         reply = start(me)
         assert (reply.status_code, reply.json()["error"]["code"]) == (502, "voice_failed")
-    assert all(c["ended_at"] and not c["call_id"] for c in conversations(request_id))
+    assert all(c["ended_at"] and c["failed"] for c in conversations(request_id))
 
 
 def test_no_call_without_the_notice_a_key_or_a_link(monkeypatch, openai):
@@ -141,6 +175,7 @@ def test_the_transcript_is_saved_only_in_your_own_conversation():
         "conversation_id": start(me).json()["conversation_id"],
         "role": "customer",
         "text": "רוחב שתיים ארבעים",
+        "position": 1,
     }
     assert api.post("/api/requests/me/messages", json=line, headers=me).status_code == 201
     assert api.post("/api/requests/me/messages", json=line, headers=other).status_code == 404
@@ -153,8 +188,13 @@ def test_the_transcript_is_saved_only_in_your_own_conversation():
 
 def test_a_callback_request_reaches_the_carpenter():
     me, request_id = opened()
-    body = {"reason": "discount", "phone": "050-5550101"}
-    assert api.post("/api/requests/me/call", json=body, headers=me).status_code == 200
+    start(me)
+    body = {"reason": "discount", "phone": "050-5550101", "summary": "רוצה הנחה"}
+    for _ in range(2):
+        assert api.post("/api/requests/me/call", json=body, headers=me).status_code == 200
+    assert conversations(request_id)[0]["summary"] == "רוצה הנחה"
+    query = database().table("request_events").select("type").eq("request_id", request_id)
+    assert query.execute().data == [{"type": "needs_call"}]
     row = database().table("requests").select("*").eq("id", request_id).execute().data[0]
     assert (row["needs_call_reason"], row["phone"]) == ("discount", "050-5550101")
     assert (
