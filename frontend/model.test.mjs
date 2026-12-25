@@ -35,7 +35,7 @@ const items = [
   ...["לבן", "אגוז"].map((color) => ({ id: "body " + color, category: "body", color, thickness_mm: 17 })), { id: "back", category: "back" },
   ...["לבן", "אגוז"].map((color) => ({ id: "front " + color, category: "front", color })), { id: "mirror", category: "front", material: "מראה" },
   ...["basic", "soft"].flatMap((tier) => ["sliding_door", "hinged_door", "drawer", "rail"].map((k) => ({ id: `${k} ${tier}`, category: "hardware", hardware_kind: k, tier }))),
-];
+].map((i) => ({ ...i, active: true }));
 const sent = toWardrobe({ ...START, type: "hinged", doors: 4, soft: true }, { items });
 assert.deepEqual(sent.fronts.map((f) => f.item_id), ["mirror", "front אגוז", "front אגוז", "front אגוז"]); // right to left
 assert.ok(parts({ ...START, doors: 4 }).find((p) => p.mat === "mirror").pos[0] > 0, "the mirror is drawn on the right");
@@ -54,6 +54,10 @@ assert.deepEqual(agentChange(START, { front_color: "<b>שחור", type: "x" }, c
 const narrow = agentChange(START, { sections: [{ ...three[0], width_cm: 10 }, three[1]] }, c); ok(narrow.spec); assert.equal(narrow.problems.length, 1);
 assert.deepEqual(agentState(START, new Set(["width", "type"])).missing, ["height_cm", "depth_cm", "doors", "body_color", "front_color", "mirror", "soft_close", "sections"]);
 const small = [{ id: "b", category: "body", color: "לבן", thickness_mm: 17 }, { id: "k", category: "back" }, { id: "w", category: "front", color: "אגוז" }, { id: "m", category: "front", material: "מראה" },
-  ...["sliding_door", "drawer", "rail"].map((k) => ({ id: k, category: "hardware", hardware_kind: k, tier: "basic" }))];
+  ...["sliding_door", "drawer", "rail"].map((k) => ({ id: k, category: "hardware", hardware_kind: k, tier: "basic" }))].map((i) => ({ ...i, active: true }));
 assert.deepEqual(fromWardrobe(toWardrobe(START, { items: small }), { items: small }), START);
+// A discontinued material is still shown by its own name, and never chosen again.
+const gone = small.map((i) => ({ ...i, active: i.id !== "w" }));
+assert.equal(fromWardrobe(toWardrobe(START, { items: small }), { items: gone }).front, "אגוז");
+assert.equal(toWardrobe(START, { items: gone }).fronts[1].item_id, undefined);
 console.log("ok", T);

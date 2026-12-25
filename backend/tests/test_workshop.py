@@ -111,7 +111,7 @@ def test_a_correction_makes_a_new_version_and_locks_the_old_quote(approved_price
     job = Job()
     ok(job.send())
     old = job.customer()["quote"]["id"]
-    body = {"seen_status": "quote_sent", "change": {"width_mm": 2400}}
+    body = {"seen_status": "quote_sent", "seen_version": 1, "change": {"width_mm": 2400}}
     ok(api.post(f"{job.path}/versions", json=body))
     seen = job.see()
     assert [v["reason"] for v in seen["versions"]] == ["customer_sent", "carpenter_edit"]
@@ -124,7 +124,7 @@ def test_a_correction_makes_a_new_version_and_locks_the_old_quote(approved_price
 
 
 def test_an_impossible_correction_is_refused():
-    body = {"seen_status": "waiting_carpenter", "change": {"width_mm": 9000}}
+    body = {"seen_status": "waiting_carpenter", "seen_version": 1, "change": {"width_mm": 9000}}
     assert api.post(f"{Job().path}/versions", json=body).status_code == 422
 
 
@@ -150,6 +150,67 @@ def test_lines_extra_line_and_discount(approved_prices):
     assert code(api.patch(url, json=big)) == "discount_too_big"
     ok(api.patch(url, json={**edit, "discount": None, "custom": []}))
     assert job.quote()["discount_type"] is None
+
+
+def fix(job, seen="waiting_carpenter", version=1, **change):
+    body = {"seen_status": seen, "seen_version": version, "change": change}
+    return api.post(f"{job.path}/versions", json=body)
+
+
+def test_a_price_from_before_the_approval_is_never_sent(approved_prices):
+    job = Job()
+    settings = ok(api.get("/api/workshop/settings"))
+    for extra in ("id", "created_at", "prices_approved_at"):
+        settings.pop(extra)
+    for approved in (False, True):
+        ok(api.put("/api/workshop/settings", json={**settings, "prices_approved": approved}))
+    assert job.quote()["outdated"] and code(job.send()) == "old_prices"
+    ok(fix(job))  # the same wardrobe, priced again
+    ok(api.put("/api/workshop/settings", json={**settings, "prices_approved": True}))
+    ok(job.send())  # saving the settings again did not make it old
+    ok(job.decide(False, note="מדף נוסף"))
+    priced = [q["priced_at"] for q in job.see()["quotes"]]
+    assert priced[-1] == priced[-2]  # a copy is as old as its prices
+
+
+def test_the_discount_and_own_lines_survive_a_correction(approved_prices):
+    job = Job()
+    edit = {
+        "custom": [{"description": "פירוק ארון ישן", "amount": 300}],
+        "discount": {"type": "percent", "value": 10},
+    }
+    ok(api.patch(f"/api/workshop/quotes/{job.quote()['id']}", json=edit))
+    before = job.quote()
+    ok(fix(job))
+    after = job.quote()
+    assert after["id"] != before["id"] and after["total"] == before["total"]
+    assert (after["discount_type"], float(after["discount_value"])) == ("percent", 10)
+    assert after["quote_lines"][-1]["description"] == "פירוק ארון ישן"
+
+
+def test_an_old_screen_does_not_undo_a_correction():
+    job = Job()
+    ok(fix(job, height_mm=2300))
+    assert code(fix(job, width_mm=1900)) == "changed_meanwhile"
+    ok(fix(job, version=2, width_mm=1900))
+    assert job.see()["wardrobe"]["height_mm"] == 2300
+
+
+def test_a_discontinued_material_stays_in_its_wardrobe(approved_prices):
+    job = Job()
+    front = job.see()["wardrobe"]["fronts"][0]["item_id"]
+    database().table("catalog_items").update({"active": False}).eq("id", front).execute()
+    items = {i["id"]: i for i in ok(api.get("/api/config"))["items"]}
+    assert items[front]["active"] is False
+    ok(fix(job, height_mm=2300))
+    assert job.see()["wardrobe"]["fronts"][0]["item_id"] == front
+
+
+def test_a_closed_request_offers_nothing_to_approve(approved_prices):
+    job = Job()
+    ok(job.send())
+    ok(job.move("quote_sent", "closed_lost", lost_reason="time"))
+    assert job.customer()["quote"] is None
 
 
 def test_an_expired_quote_can_only_be_renewed(approved_prices, mails):

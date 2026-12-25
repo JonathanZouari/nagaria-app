@@ -51,10 +51,14 @@ test("from planning to an installed wardrobe", async ({ page, context }) => {
   await dlg.getByText("תיקון הארון").click();
   await dlg.locator("#f-width").fill("240");
   await dlg.locator("#f-width").press("Tab");
+  await expect(dlg.locator("#f-height")).toBeFocused();
   await expect(dlg.locator("#rDraw svg")).toHaveAttribute("aria-label", /רוחב 240/);
   await accessible(page);
+  await dlg.locator("#f-height").fill("235"); // and straight to the button, without leaving the field
   await dlg.getByRole("button", { name: "שמירת התיקון" }).click();
   await expect(dlg.locator("#rFix")).toBeHidden();
+  await expect(dlg.locator("#rFacts")).toBeVisible();
+  await expect(dlg.locator("#rDraw svg")).toHaveAttribute("aria-label", /גובה 235/);
   await dlg.getByRole("button", { name: "הוספת שורה" }).click();
   await expect(dlg.getByRole("button", { name: "שליחת ההצעה" })).toBeDisabled(); // not before it is recomputed
   await dlg.getByLabel("תיאור").fill("פירוק ארון ישן");
@@ -79,8 +83,9 @@ test("from planning to an installed wardrobe", async ({ page, context }) => {
 
   await dlg.getByRole("button", { name: "סגירה", exact: true }).click();
   await expect(card).toContainText("אושר, מחכה למדידה");
+  await expect(card).toBeFocused();
   await card.click();
-  for (const [id, cm] of [["width", 240], ["height", 240], ["depth", 60]]) await dlg.locator(`#m-${id}`).fill(String(cm));
+  for (const [id, cm] of [["width", 240], ["height", 235], ["depth", 60]]) await dlg.locator(`#m-${id}`).fill(String(cm));
   await dlg.getByRole("button", { name: "שמירת המדידה" }).click();
   for (const step of ["מוכן לייצור", "הייצור התחיל", "מוכן להתקנה", "הארון הותקן"]) await dlg.getByRole("button", { name: step, exact: true }).click();
   await expect(dlg.locator("h2 small")).toHaveText("הותקן");
@@ -92,6 +97,7 @@ test("from planning to an installed wardrobe", async ({ page, context }) => {
 });
 
 test("a customer can ask for a change, and a bad link says so", async ({ page }) => {
+  await page.request.put("/api/workshop/settings", { data: { ...editable(), prices_approved: true } });
   const w = (await (await page.request.post("/api/requests")).json());
   const headers = { Authorization: `Bearer ${w.link_code}` };
   await page.goto(`/#quote/${w.link_code}`);
@@ -105,7 +111,6 @@ test("a customer can ask for a change, and a bad link says so", async ({ page })
   await expect(mark).toHaveText("דורש שיחה: שאל על תאריך");
   await expect(mark).toHaveCSS("opacity", "1");
   const { quotes: [quote] } = await (await page.request.get(`/api/workshop/requests/${id}`)).json();
-  await page.request.put("/api/workshop/settings", { data: { ...editable(), prices_approved: true } });
   expect((await page.request.post(`/api/workshop/quotes/${quote.id}/send`, { data: { total: quote.total } })).ok()).toBe(true);
   await page.goto(`/#quote/${w.link_code}`);
   await page.getByRole("button", { name: "בקשת שינוי" }).click();
