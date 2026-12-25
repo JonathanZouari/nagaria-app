@@ -119,7 +119,8 @@ def test_matches_the_synthetic_quotes(request_):
 
 
 def test_price_by_hand():
-    # Boards 3.36 sqm x 95, back 2.24 x 35, melamine 2.24 x 140, two hinged doors, 11 hours, delivery.
+    # Boards 3.36 sqm x 95, back 2.24 x 35, melamine 2.24 x 140,
+    # two hinged doors, 11 hours, delivery.
     spec = REQUESTS[0]["finalSpec"] | {
         "type": "hinged",
         "width": 100,
