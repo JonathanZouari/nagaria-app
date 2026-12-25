@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// Motion is tested in site.spec.js. Here it only slows the 3D scene.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 test.beforeEach(async ({ page }) => { await page.goto("/#plan"); await expect(page.locator("#c-height")).toBeVisible(); });
 
 test("plus changes the size, keeps the focus and says what changed", async ({ page }) => {
