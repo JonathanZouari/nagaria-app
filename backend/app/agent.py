@@ -96,6 +96,11 @@ def tools(shop: Workshop) -> list[dict]:
         "body_color": {"type": "string", "enum": _colors(shop, "body")},
         "front_color": {"type": "string", "enum": _colors(shop, "front")},
         "mirror": {"type": "boolean", "description": "דלת אחת עם מראה"},
+        "fronts_right_to_left": {
+            "type": "array",
+            "items": {"type": "string", "enum": [*_colors(shop, "front"), "מראה"]},
+            "description": "רק כשהדלתות שונות זו מזו: חזית לכל דלת, מימין לשמאל",
+        },
         "soft_close": {"type": "boolean", "description": "טריקה שקטה"},
         "sections": {
             "type": "array",

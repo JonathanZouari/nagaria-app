@@ -1,5 +1,5 @@
 // Small pieces that every screen uses.
-import { T, parts } from "./model.js";
+import { MIRROR, T, frontsOf, parts } from "./model.js";
 export const $ = (id) => document.getElementById(id), root = document.documentElement;
 export const esc = (t) => String(t).replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`), nis = (n) => n.toLocaleString("he-IL", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + " ₪";
 export const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("nagar-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("nagar-" + k, JSON.stringify(v)); } catch { /* private window: keep working without saving */ } } };
@@ -18,7 +18,7 @@ export function drawing(s, dims = true) {
 }
 
 const count = (n, one, many) => (n === 0 ? "" : n === 1 ? `, ${one}` : `, ${n} ${many}`);
-export const facts = (s) => esc(`${s.type === "sliding" ? "הזזה" : "פתיחה"}, ${s.doors} דלתות${s.mirror ? ", אחת מראה" : ""}. חזית ${s.front}, גוף ${s.body}. ${s.sections.map((q, i) => `תא ${i + 1}: ${Math.round(q.width)} ס״מ${count(q.drawers, "מגירה אחת", "מגירות")}${count(q.shelves, "מדף אחד", "מדפים")}${q.rails ? ", מוט תלייה" : ""}`).join(". ")}.`);
+export const facts = (s) => esc(`${s.type === "sliding" ? "הזזה" : "פתיחה"}, ${s.doors} דלתות${s.fronts ? `. ${frontsOf(s).map((f, i) => `דלת ${i + 1} מימין: ${f}`).join(", ")}` : `${s.mirror ? ", אחת מראה" : ""}. חזית ${s.front}`}, גוף ${s.body}. ${s.sections.map((q, i) => `תא ${i + 1}: ${Math.round(q.width)} ס״מ${count(q.drawers, "מגירה אחת", "מגירות")}${count(q.shelves, "מדף אחד", "מדפים")}${q.rails ? ", מוט תלייה" : ""}`).join(". ")}.`);
 
 // Runs a call to the backend: no double clicks, and a failure is shown next to the button so it can be tried again.
 export async function attempt(button, work) {
@@ -31,3 +31,25 @@ export async function attempt(button, work) {
 export const ago = (t) => { const hours = Math.round((Date.now() - new Date(t)) / 36e5); return hours < 1 ? "עכשיו" : hours === 1 ? "לפני שעה" : hours < 24 ? `לפני ${hours} שעות` : hours < 48 ? "אתמול" : `לפני ${Math.round(hours / 24)} ימים`; };
 export const day = (t) => new Date(t).toLocaleDateString("he-IL");
 export const personalLink = (code) => `${location.origin}/#quote/${code}`;
+
+export const table = (s) => `<table class="plainTable"><caption>${s.width} × ${s.height} × ${s.depth} ס״מ, ${s.type === "sliding" ? "הזזה" : "פתיחה"}, גוף ${s.body}, ${s.soft ? "טריקה שקטה" : "פרזול רגיל"}</caption>
+  <thead><tr><th scope="col">תא, מימין</th><th scope="col">רוחב</th><th scope="col">מגירות</th><th scope="col">מדפים</th><th scope="col">מוט</th></tr></thead>
+  <tbody>${s.sections.map((q, i) => `<tr><th scope="row">${i + 1}</th><td>${Math.round(q.width)}</td><td>${q.drawers}</td><td>${q.shelves}</td><td>${q.rails ? "יש" : "אין"}</td></tr>`).join("")}</tbody></table>
+  <p>דלתות מימין: ${frontsOf(s).map((f) => (f === MIRROR ? MIRROR : esc(f))).join(", ")}.</p>`;
+
+// What changed, in one sentence for a screen reader.
+export function difference(a, b) {
+  const said = [], plain = { width: "הרוחב עכשיו", height: "הגובה עכשיו", depth: "העומק עכשיו" };
+  for (const [k, t] of Object.entries(plain)) if (a[k] !== b[k]) said.push(`${t} ${b[k]} ס״מ`);
+  if (a.type !== b.type) said.push(b.type === "sliding" ? "דלתות הזזה" : "דלתות פתיחה");
+  if (a.doors !== b.doors) said.push(`${b.doors} דלתות`);
+  if (a.body !== b.body) said.push(`גוף ${b.body}`);
+  if (a.soft !== b.soft) said.push(b.soft ? "טריקה שקטה" : "פרזול רגיל");
+  if (frontsOf(a).join() !== frontsOf(b).join()) said.push(`חזיתות מימין: ${frontsOf(b).join(", ")}`);
+  if (a.sections.length !== b.sections.length) said.push(`${b.sections.length} תאים`);
+  else b.sections.forEach((q, i) => {
+    const p = a.sections[i], cell = [p.drawers !== q.drawers && `${q.drawers} מגירות`, p.shelves !== q.shelves && `${q.shelves} מדפים`, p.rails !== q.rails && (q.rails ? "עם מוט תלייה" : "בלי מוט תלייה"), a.width === b.width && Math.abs(p.width - q.width) >= 0.5 && `רוחב ${Math.round(q.width)}`].filter(Boolean);
+    if (cell.length) said.push(`תא ${i + 1}: ${cell.join(", ")}`);
+  });
+  return said.join(". ");
+}
