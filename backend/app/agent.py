@@ -110,6 +110,9 @@ def tools(shop: Workshop) -> list[dict]:
             "description": "כל התאים, מימין לשמאל",
         },
     }
+    if not any(i.active and i.material == "מראה" for i in shop.catalog.values()):
+        del wardrobe["mirror"]
+        wardrobe["fronts_right_to_left"]["items"]["enum"].remove("מראה")
     reasons = ["asked_for_person", "complaint", "discount", "date", "unsupported"]
     return [
         function(

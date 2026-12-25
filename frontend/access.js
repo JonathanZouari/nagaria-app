@@ -20,4 +20,7 @@ const set = (part) => { apply({ ...now, ...part }); store.set("access", now); };
 document.querySelectorAll("[data-text]").forEach((b) => { b.onclick = () => set({ text: +b.dataset.text }); });
 for (const k of ["contrast", "still", "captions"]) $("a-" + k).onchange = (e) => set({ [k]: e.target.checked });
 $("a-reset").onclick = () => set(DEFAULTS);
-$("skip").onclick = () => { const h = document.querySelector("main:not([hidden]) h1"); if (h) { h.tabIndex = -1; h.focus(); } };
+$("skip").onclick = () => {
+  const main = document.querySelector("main:not([hidden])"), h = main.querySelector("h1"), to = h && !h.closest("[inert]") ? h : main;
+  to.tabIndex = -1; to.focus();
+};

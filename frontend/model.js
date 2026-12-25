@@ -63,7 +63,9 @@ export function doorsFor(s, c) {
 }
 
 export function change(s, part, c) {
-  let next = { ...s, ...part, ...(("front" in part || "mirror" in part) && { fronts: null }) };
+  let next = { ...s, ...part };
+  if ("front" in part) next = { ...next, fronts: null };
+  else if (s.fronts && "mirror" in part) next = { ...next, fronts: s.fronts.map((f, i) => (part.mirror ? (i === 0 ? MIRROR : f) : f === MIRROR ? s.front : f)) };
   if (part.type && part.type !== s.type) {
     const [lo, hi] = c.limitsCm[part.type].depth;
     next = { ...next, depth: Math.min(hi, Math.max(lo, next.depth)) };
@@ -220,7 +222,9 @@ export function agentState(s, known) {
   const wardrobe = Object.fromEntries(Object.entries(AGENT).map(([name, key]) => [name, s[key]]));
   wardrobe.sections = s.sections.map((q) => ({ width_cm: q.width, shelves: q.shelves, drawers: q.drawers, rail: !!q.rails }));
   wardrobe.fronts_right_to_left = frontsOf(s);
-  return { wardrobe, missing: Object.keys(AGENT).filter((name) => name !== "fronts_right_to_left" && !known.has(AGENT[name])) };
+  // Doors that were chosen one by one already answer both questions.
+  if (s.fronts) { delete wardrobe.front_color; delete wardrobe.mirror; }
+  return { wardrobe, missing: Object.keys(AGENT).filter((name) => name in wardrobe && name !== "fronts_right_to_left" && !known.has(AGENT[name])) };
 }
 
 function agentSections(s, given) {

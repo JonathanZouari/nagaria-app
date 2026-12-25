@@ -32,7 +32,7 @@ export const ago = (t) => { const hours = Math.round((Date.now() - new Date(t)) 
 export const day = (t) => new Date(t).toLocaleDateString("he-IL");
 export const personalLink = (code) => `${location.origin}/#quote/${code}`;
 
-export const table = (s) => `<table class="plainTable"><caption>${s.width} × ${s.height} × ${s.depth} ס״מ, ${s.type === "sliding" ? "הזזה" : "פתיחה"}, גוף ${s.body}, ${s.soft ? "טריקה שקטה" : "פרזול רגיל"}</caption>
+export const table = (s) => `<table class="plainTable"><caption>${s.width} × ${s.height} × ${s.depth} ס״מ, ${s.type === "sliding" ? "הזזה" : "פתיחה"}, גוף ${esc(s.body)}, ${s.soft ? "טריקה שקטה" : "פרזול רגיל"}</caption>
   <thead><tr><th scope="col">תא, מימין</th><th scope="col">רוחב</th><th scope="col">מגירות</th><th scope="col">מדפים</th><th scope="col">מוט</th></tr></thead>
   <tbody>${s.sections.map((q, i) => `<tr><th scope="row">${i + 1}</th><td>${Math.round(q.width)}</td><td>${q.drawers}</td><td>${q.shelves}</td><td>${q.rails ? "יש" : "אין"}</td></tr>`).join("")}</tbody></table>
   <p>דלתות מימין: ${frontsOf(s).map((f) => (f === MIRROR ? MIRROR : esc(f))).join(", ")}.</p>`;
@@ -52,4 +52,24 @@ export function difference(a, b) {
     if (cell.length) said.push(`תא ${i + 1}: ${cell.join(", ")}`);
   });
   return said.join(". ");
+}
+
+// Puts new HTML into an element by changing only what differs, so the field or button in use stays where it is.
+export function repaint(el, html) {
+  const t = document.createElement("template"); t.innerHTML = html; sync(el, t.content);
+}
+function sync(el, next) {
+  const old = [...el.childNodes], fresh = [...next.childNodes];
+  fresh.forEach((n, i) => {
+    const o = old[i];
+    if (!o) return el.append(n);
+    if (o.nodeName !== n.nodeName) return o.replaceWith(n);
+    if (n.nodeType !== Node.ELEMENT_NODE) { if (o.data !== n.data) o.data = n.data; return undefined; }
+    for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
+    for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+    sync(o, n);
+    if (/INPUT|SELECT/.test(o.nodeName)) o.value = n.value;
+    return undefined;
+  });
+  old.slice(fresh.length).forEach((o) => o.remove());
 }
