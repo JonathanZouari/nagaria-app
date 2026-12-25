@@ -25,6 +25,7 @@ Backend tests, logic tests, lint and 17 browser tests pass, with real saving in 
 An independent correctness and security review found nine defects, all fixed. The main one: a slow answer could appear next to a newer wardrobe. Others: older saved wardrobes were refused, contact details kept by the previous version stayed in the browser, and two tabs shared one request.
 
 ## What did not work
+- One CI run failed because the local database port (56422) is in the range Linux hands out for temporary connections. The ports moved to 26420-26429.
 - On the development site saving still answers "not active", because the hosted `dev` database does not exist.
 - The customer does not get the personal link yet, so a request cannot be reopened from another device.
 - No rate limit on opening requests.
