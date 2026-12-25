@@ -99,7 +99,7 @@ test("an impossible height is refused and explained", async ({ page }) => {
   await page.locator("#c-height").fill("500");
   await page.locator("#c-height").press("Tab");
   await expect(page.locator("#log")).toContainText("280");
-  await expect(page.locator("#c-height")).toHaveValue("240");
+  await expect(page.locator("#c-height")).toHaveValue("500"); // stays until it is corrected
 });
 
 test("the site reaches its own backend", async ({ request }) => {

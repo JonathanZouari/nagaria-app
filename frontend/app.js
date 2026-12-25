@@ -1,12 +1,12 @@
 import { MIRROR, START, DIMS, COLORS, parse, apply, change, doorsFor, fitSections, frontsOf, agentChange, agentState, sectionCounts, setSectionCount, setSectionWidth } from "./model.js";
-import { askForCall, closeCall, getConfig, limitsCm, openCall, priceRange, saveDraft, saveMessage, submitRequest } from "./api.js";
+import { askForCall, closeCall, colorsOf, getConfig, limitsCm, openCall, priceRange, saveDraft, saveMessage, submitRequest } from "./api.js";
 import { startCall } from "./voice.js";
 import { $, attempt, difference, drawing, facts, nis, personalLink, root, store, table } from "./common.js";
 import { onStill } from "./access.js";
 import { showQuote } from "./quote.js";
 import { showWorkshop } from "./workshop.js";
 let catalog = await (await fetch("catalog.json")).json(); // synthetic: only the limits, until the backend answers
-getConfig().then((c) => { catalog = { ...catalog, limitsCm: limitsCm(c) }; }).catch((e) => console.error("Backend limits are not available:", e.code));
+getConfig().then((c) => { catalog = { ...catalog, limitsCm: limitsCm(c), colors: colorsOf(c) }; onlyAvailable(); }).catch((e) => console.error("Backend limits are not available:", e.code));
 
 // ---- light by default, dark by button
 function mode(m) { root.dataset.mode = m; $("mode").setAttribute("aria-label", m === "dark" ? "מעבר למצב בהיר" : "מעבר למצב כהה"); store.set("mode", m); }
@@ -99,6 +99,15 @@ function update(s, byAgent = false) {
 }
 $("undo").onclick = () => { const before = past.at(-1); past = past.slice(0, -1); const rest = past; update(before); past = rest; $("undo").disabled = !past.length; say(`השינוי בוטל. ${$("changed").textContent || $("sum").textContent}.`); if ($("undo").disabled) $("planText").focus(); };
 
+const offered = (category, colors) => colors.filter((c) => !catalog.colors || catalog.colors[category].includes(c));
+// A colour the workshop stopped selling is replaced by one it sells, and the page says so.
+function onlyAvailable() {
+  const colors = offered("front", Object.keys(COLORS)), bodies = offered("body", ["לבן", "אלון", "אגוז"]), noMirror = !offered("front", [MIRROR]).length;
+  const front = colors.includes(spec.front) ? spec.front : colors[0], body = bodies.includes(spec.body) ? spec.body : bodies[0];
+  const fronts = spec.fronts?.map((f) => (offered("front", [f]).length ? f : front)) ?? null, mirror = spec.mirror && !noMirror;
+  if (!front || !body || (front === spec.front && body === spec.body && mirror === spec.mirror && String(fronts) === String(spec.fronts ?? null))) return update(spec);
+  update({ ...spec, front, body, mirror, fronts }); say(`חלק מהצבעים כבר לא נמכרים, ולכן החלפנו אותם. ${$("changed").textContent}.`);
+}
 const seg = (key, name, items) => `<div class="seg" data-key="${key}" role="group" aria-label="${name}">${items.map(([v, t, on, c]) => `<button type="button" data-v="${v}" aria-pressed="${!!on}" ${c ? `class="sw" style="--c:${c}"` : ""}>${t}</button>`).join("")}</div>`;
 const wrong = (k) => (errors[k] ? `<p class="wrong" id="e-${k}">${errors[k].text}</p>` : ""), bad = (k) => (errors[k] ? `aria-invalid="true" aria-describedby="e-${k}"` : "");
 const HEX = { "לבן": "#f3f0ea", "אלון": "#d6ab77", "אגוז": "#67412a", "כחול": "#27505a" };
@@ -109,9 +118,9 @@ function paintControls() {
   ${seg("type", "סוג הדלתות", [["sliding", "הזזה", spec.type === "sliding"], ["hinged", "פתיחה", spec.type === "hinged"]])}
   <div><b>דלתות</b>${seg("doors", "מספר דלתות", Array.from({ length: d.max - d.min + 1 }, (_, i) => [d.min + i, d.min + i, spec.doors === d.min + i]))}</div>
   <div><b>חזית</b>${seg("each", "חזיתות", [["", "כל הדלתות אותו דבר", !spec.fronts], ["1", "לכל דלת בנפרד", spec.fronts]])}</div>
-  ${spec.fronts ? `<div class="doorlist">${frontsOf(spec).map((f, i) => `<label>דלת ${i + 1} מימין<select id="d-${i}" data-door="${i}">${[...Object.keys(COLORS), MIRROR].map((c) => `<option ${c === f ? "selected" : ""}>${c}</option>`).join("")}</select></label>`).join("")}</div>`
-    : `${seg("front", "צבע החזית", Object.keys(COLORS).map((c) => [c, c, spec.front === c, HEX[c]]))}${seg("mirror", "מראה", [["1", "עם דלת מראה", spec.mirror], ["", "בלי מראה", !spec.mirror]])}`}
-  <div><b>גוף הארון</b>${seg("body", "צבע הגוף", ["לבן", "אלון", "אגוז"].map((c) => [c, c, spec.body === c, HEX[c]]))}</div>
+  ${spec.fronts ? `<div class="doorlist">${frontsOf(spec).map((f, i) => `<label>דלת ${i + 1} מימין<select id="d-${i}" data-door="${i}">${offered("front", [...Object.keys(COLORS), MIRROR]).map((c) => `<option ${c === f ? "selected" : ""}>${c}</option>`).join("")}</select></label>`).join("")}</div>`
+    : `${seg("front", "צבע החזית", offered("front", Object.keys(COLORS)).map((c) => [c, c, spec.front === c, HEX[c]]))}${offered("front", [MIRROR]).length ? seg("mirror", "מראה", [["1", "עם דלת מראה", spec.mirror], ["", "בלי מראה", !spec.mirror]]) : ""}`}
+  <div><b>גוף הארון</b>${seg("body", "צבע הגוף", offered("body", ["לבן", "אלון", "אגוז"]).map((c) => [c, c, spec.body === c, HEX[c]]))}</div>
   <div><b>פרזול</b>${seg("soft", "פרזול", [["", "רגיל", !spec.soft], ["1", "טריקה שקטה", spec.soft]])}</div>
   <div><b>כמה תאים</b>${seg("count", "מספר תאים", [1, 2, 3, 4].map((n) => [n, n, spec.sections.length === n]))}${wrong("count")}</div>
   <div><b>תא לעריכה, מימין לשמאל</b>${seg("sec", "תא לעריכה", spec.sections.map((_, i) => [i, `תא ${i + 1}`, i === sec]))}</div>

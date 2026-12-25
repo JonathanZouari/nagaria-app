@@ -20,6 +20,12 @@ export async function getConfig(fresh = false) {
 export const limitsCm = ({ limits_mm }) => Object.fromEntries(Object.entries(limits_mm).map(([type, limits]) =>
   [type, Object.fromEntries(Object.entries(limits).map(([k, range]) => [k.replace(/_w/, "W"), range.map((v) => v / 10)]))]));
 
+// The colours that can be ordered now, or null when the price list is empty or unknown.
+export function colorsOf({ items }) {
+  const of = (category) => [...new Set(items.filter((i) => i.active && i.category === category).map((i) => (i.material === MIRROR ? MIRROR : i.color)))];
+  return items.length ? { body: of("body"), front: of("front") } : null;
+}
+
 export function toWardrobe(s, { items: all }) {
   const items = all.filter((i) => i.active);
   const id = (category, fits) => items.find((i) => i.category === category && fits(i))?.id;
