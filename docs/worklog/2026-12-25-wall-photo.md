@@ -19,6 +19,8 @@ The customer can add one optional photo of the wall, and the carpenter sees it w
 ## Test results
 Backend, browser, accessibility and logic tests pass. The whole journey now includes a real upload to local storage.
 
+The voice agent was checked again with synthetic voices after its tools changed: 47 of 50 and 48 of 50 sizes were right. Together with the first run that is 144 of 150 (96%, the target is 95%). One size was heard correctly and still recorded wrong (500 instead of 200). It is above the limit, so the site refuses it.
+
 ## What did not work
 An independent review found that a lost answer after sending with a photo locked the customer out of the personal link. Fixed, with a test that loses the answer on purpose.
 
