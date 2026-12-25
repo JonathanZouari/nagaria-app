@@ -81,5 +81,5 @@ dialog .check{display:flex;align-items:center;gap:10px;min-height:46px}dialog .c
 .doorlist{display:grid;gap:8px}.doorlist label{display:grid;grid-template-columns:1fr 1fr;align-items:center}.doorlist select{min-height:44px;border:1px solid var(--field);border-radius:var(--r);background:var(--card);padding:4px 8px}
 ::placeholder{color:var(--dim);opacity:1}.panel>*{flex:none}#cells{overflow-x:auto}.bar{flex-wrap:wrap;inset-inline-end:16px}
 @media(max-width:860px){.big .top{position:static}
-.still .stage{height:auto;padding-bottom:70vh}.still .hero{position:relative;inset:auto;padding:20px 16px}.still .gl,.still .tags{inset:auto 0 0;height:70vh}.still .poster{top:auto;bottom:0;transform:none}}
+.still .stage{height:auto;padding-bottom:70vh}.still .hero{opacity:1;position:relative;inset:auto;padding:20px 16px}.still .gl,.still .tags{inset:auto 0 0;height:70vh}.still .poster{top:auto;bottom:0;transform:none}}
 .wall{display:block;width:100%;height:auto;border-radius:var(--r)}dialog input[type=file]{height:auto;padding:8px}

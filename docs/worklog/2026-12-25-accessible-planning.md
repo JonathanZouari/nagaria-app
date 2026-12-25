@@ -22,5 +22,7 @@ Automatic accessibility checks pass on all tested screens in light, dark and hig
 ## What did not work
 The class name `ready` was used twice and hid the start button in dark mode. The automatic check found it.
 
+An independent review found nine problems, all fixed. The main one: the controls were rebuilt after every change, so the keyboard lost its place and a click right after typing was swallowed. They are now updated in place.
+
 ## Next step
 Try it with a real Hebrew screen reader and on phones.

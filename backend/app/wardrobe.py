@@ -46,6 +46,7 @@ class CatalogItem(Frozen):
     thickness_mm: Mm | None = None
     hardware_kind: Literal["sliding_door", "hinged_door", "drawer", "rail"] | None = None
     tier: Literal["basic", "soft"] | None = None
+    material: str | None = None
     active: bool = True
 
     @model_validator(mode="after")

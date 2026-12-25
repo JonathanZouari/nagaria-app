@@ -54,3 +54,45 @@ test("the accessibility menu is remembered, and nothing is cut at 150% on a narr
   await page.locator("#stepOn").click();
   await expect(page.locator("#stepText")).toContainText("2 מתוך 4");
 });
+
+test("typing a size keeps the keyboard's place, and a click right after it counts", async ({ page }) => {
+  await page.locator("#c-height").fill("230");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#more-height")).toBeFocused();
+  await page.locator("#c-height").fill("250");
+  await page.locator('[data-key="body"] [data-v="אלון"]').click();
+  await expect(page.locator("#cells caption")).toContainText(/× 250 ×.*גוף אלון/);
+  await page.locator("#c-height").fill("500");
+  await page.locator("#more-width").click(); // stopped by the refusal
+  await expect(page.locator("#c-width")).toHaveValue("200");
+  await page.locator("#more-width").click();
+  await expect(page.locator("#c-width")).toHaveValue("205");
+  await expect(page.locator("#c-height")).toHaveValue("500"); // still waits to be corrected
+  await page.locator("#finish").click();
+  await expect(page.locator("#c-height")).toBeFocused();
+  await expect(page.locator("#dlg")).toBeHidden();
+});
+
+test("a colour that is no longer sold is replaced everywhere", async ({ page, request }) => {
+  const config = await (await request.get("/api/config")).json();
+  test.skip(!config.items, "needs the local database");
+  const items = config.items.map((i) => ({ ...i, active: i.color !== "אגוז" && i.material !== "מראה" }));
+  await page.route("**/api/config", (r) => r.fulfill({ json: { ...config, items } }));
+  await page.goto("/#home"); await page.reload();
+  await page.locator("#sW").fill("240");
+  await page.locator("#startForm .go").click();
+  await expect(page.locator("#log")).toContainText("כבר לא נמכר");
+  await expect(page.locator('[data-key="front"] [aria-pressed=true]')).toHaveCount(1);
+  await expect(page.locator('[data-key="front"] [data-v="אגוז"], [data-key="mirror"]')).toHaveCount(0);
+});
+
+test("an accessibility request says that it was sent", async ({ page }) => {
+  await page.route("**/api/requests**", (r) => r.fulfill({ json: { link_code: "a.b" } }));
+  await page.route("**/api/requests/me/**", (r) => r.fulfill({ json: {} }));
+  await page.goto("/#home");
+  await page.locator("#access").click();
+  await page.locator("#a-ask").click();
+  await page.locator("#backTel").fill("050-5550101");
+  await page.getByRole("button", { name: "בקשת שיחה" }).click();
+  await expect(page.getByRole("heading", { name: "הבקשה נשמרה" })).toBeFocused();
+});

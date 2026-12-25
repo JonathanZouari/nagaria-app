@@ -1,0 +1,26 @@
+# A photo of the wall, and a limit on opened requests
+
+- **Date:** 2026-12-25
+- **Who:** Claude Code, Opus 5.6
+- **Branch:** feat/wall-photo
+
+## What and why
+The customer can add one optional photo of the wall, and the carpenter sees it with the request. One address can open up to 20 requests a day.
+
+## Decisions
+- The browser draws the photo again as a smaller JPEG. This also removes the place and time hidden in phone photos.
+- The browser never reaches the storage. The backend sends the photo, and only to the workshop screen.
+- A photo without a request is waiting to be deleted. Deleting personal data removes it at once, and the daily run retries what failed.
+- The address is kept only as a keyed hash that changes every day.
+
+## Files changed
+`backend/app/photos.py` (new), `customer.py`, `workshop.py`, `retention.py`, `links.py`, one migration, `frontend/api.js`, `app.js`, `request.js`. Local file storage is now on in `supabase/config.toml`: run `supabase stop` and `supabase start` once.
+
+## Test results
+Backend, browser, accessibility and logic tests pass. The whole journey now includes a real upload to local storage.
+
+## What did not work
+Nothing worth repeating.
+
+## Next step
+Check the upload on phones. Photos in the HEIC format open only in browsers that support it.
