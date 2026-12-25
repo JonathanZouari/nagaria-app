@@ -42,6 +42,7 @@ class CatalogItem(Frozen):
     name: str
     unit: Literal["sqm", "unit"]
     price: Annotated[Money, Field(gt=0)]
+    color: str | None = None
     thickness_mm: Mm | None = None
     hardware_kind: Literal["sliding_door", "hinged_door", "drawer", "rail"] | None = None
     tier: Literal["basic", "soft"] | None = None

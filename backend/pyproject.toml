@@ -20,4 +20,4 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "S", "UP"]
-per-file-ignores = { "tests/*" = ["S101", "S106"] }
+per-file-ignores = { "tests/*" = ["S101", "S106"], "app/agent.py" = ["E501"] }

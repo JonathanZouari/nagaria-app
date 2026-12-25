@@ -27,11 +27,12 @@ def changed_meanwhile() -> ApiError:
     return ApiError(409, "changed_meanwhile", "הארון השתנה בינתיים. בדקו אותו ונסו שוב")
 
 
+Phone = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\+?[0-9][0-9 -]{7,18}$")]
+
+
 class Contact(Strict):
     contact_name: Text(40)
-    phone: Annotated[
-        str, StringConstraints(strip_whitespace=True, pattern=r"^\+?[0-9][0-9 -]{7,18}$")
-    ]
+    phone: Phone
     city: Text(60)
     floor: int = Field(ge=-5, le=100)
     has_elevator: bool
