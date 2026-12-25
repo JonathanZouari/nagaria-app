@@ -1,11 +1,11 @@
 // Pure wardrobe logic: no DOM, no Three.js. Sizes in cm. Sections run right to left, as seen from the front.
-export const T = 1.8;
+export const T = 1.7;
 export const COLORS = { "לבן": "מלמין לבן", "אלון": "מלמין דמוי עץ", "אגוז": "מלמין דמוי עץ", "כחול": "מלמין לבן" };
 export const DIMS = { width: "רוחב", height: "גובה", depth: "עומק" };
 
 export const START = {
   type: "sliding", width: 200, height: 240, depth: 60, doors: 2, body: "לבן", front: "אגוז", mirror: true, soft: false,
-  sections: [{ width: 88.5, shelves: 4, drawers: 4, rails: 0 }, { width: 106.1, shelves: 1, drawers: 0, rails: 1 }],
+  sections: [{ width: 88.6, shelves: 4, drawers: 4, rails: 0 }, { width: 106.3, shelves: 1, drawers: 0, rails: 1 }],
 };
 
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -25,13 +25,22 @@ export function fitSections(s) {
 
 export function setSectionCount(s, n) {
   const blank = { width: inner(s, n) / n, shelves: 3, drawers: 0, rails: 0 };
-  return fitSections({ ...s, sections: Array.from({ length: n }, (_, i) => s.sections[i] ?? blank) });
+  const next = fitSections({ ...s, sections: Array.from({ length: n }, (_, i) => s.sections[i] ?? blank) });
+  return next.sections.every(fits) ? next : fitSections({ ...next, sections: next.sections.map((x) => ({ ...x, width: 1 })) });
+}
+
+// shortcut: the section limits are written here too, until the carpenter approves them. The backend checks them again.
+const SECTION = [25, 120], fits = (x) => x.width >= SECTION[0] && x.width <= SECTION[1];
+export function sectionCounts(s) {
+  const min = Math.ceil((s.width - T) / (SECTION[1] + T));
+  return { min, max: Math.max(min, Math.floor((s.width - T) / (SECTION[0] + T))) };
 }
 
 export function setSectionWidth(s, i, width) {
   const others = inner(s) - width, sum = s.sections.reduce((a, x, k) => a + (k === i ? 0 : x.width), 0);
-  if (s.sections.length < 2 || width < 25 || others < 25 * (s.sections.length - 1)) return s;
-  return fitSections({ ...s, sections: s.sections.map((x, k) => ({ ...x, width: k === i ? width : (x.width / sum) * others })) });
+  if (s.sections.length < 2) return s;
+  const next = fitSections({ ...s, sections: s.sections.map((x, k) => ({ ...x, width: k === i ? width : (x.width / sum) * others })) });
+  return next.sections.every(fits) ? next : s;
 }
 
 export function limitProblem(s, c) {
@@ -43,7 +52,7 @@ export function limitProblem(s, c) {
 export function doorsFor(s, c) {
   const [lo, hi] = c.limitsCm[s.type].doorWidth;
   const min = Math.max(s.type === "sliding" ? 2 : 1, Math.ceil(s.width / hi)), max = Math.max(min, Math.floor(s.width / lo));
-  return { min, max, doors: Math.min(max, Math.max(min, s.doors)) };
+  return { min, max, doors: Math.min(max, Math.max(min, Math.round(s.doors))) };
 }
 
 export function change(s, part, c) {
@@ -54,7 +63,8 @@ export function change(s, part, c) {
   }
   const problem = limitProblem(next, c);
   if (problem) return { spec: s, problem };
-  return { spec: fitSections({ ...next, doors: doorsFor(next, c).doors }), problem: "" };
+  const { min, max } = sectionCounts(next), count = Math.min(max, Math.max(min, next.sections.length));
+  return { spec: setSectionCount({ ...next, doors: doorsFor(next, c).doors }, count), problem: "" };
 }
 
 // Boxes in metres, origin at floor centre, +z toward the viewer.
@@ -207,7 +217,7 @@ export function apply(s, p, c) {
   }
   for (const [k, v, max, name] of [["drawers", drawers, 6, "מגירות"], ["shelves", shelves, 8, "מדפים"]]) {
     if (v === undefined) continue;
-    const n = Math.min(max, v);
+    const n = Math.min(max, Math.round(v));
     let at = spec.sections.findIndex((x) => x[k] > 0); if (at < 0) at = 0;
     spec = { ...spec, sections: spec.sections.map((x, i) => (i === at ? { ...x, [k]: n } : { ...x, [k]: k === "drawers" ? 0 : x[k] })) };
     done.push(`${n} ${name}`);

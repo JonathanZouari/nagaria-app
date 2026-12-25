@@ -2,6 +2,11 @@
 services:
   backend:
     build: backend
+    environment: # without these the site works, but saves nothing
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+      LINK_SECRET: ${LINK_SECRET:-local-only}
+    extra_hosts: ["host.docker.internal:host-gateway"]
     healthcheck:
       test: [CMD, .venv/bin/python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health')"]
       interval: 2s

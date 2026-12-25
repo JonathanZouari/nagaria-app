@@ -51,3 +51,6 @@ dialog{border:0;border-radius:var(--r);padding:24px;width:min(860px,calc(100vw -
 .plan{display:block;height:auto}.view{height:54vh}.panel{border:0;overflow:visible}.sum{font-size:16px}.two svg{height:240px}}
 @media(prefers-reduced-motion:reduce){.on .wave i{animation:none;height:70%}}
 .vh{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.fail:not(:empty){margin-top:12px;padding:10px 14px;border-radius:var(--r);background:var(--soft)}
+dialog .check{display:flex;align-items:center;gap:10px;min-height:46px}dialog .check input{width:22px;height:22px}
+#send label{display:block;margin-top:8px}#send .check{display:flex}

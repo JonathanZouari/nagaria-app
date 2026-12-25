@@ -1,6 +1,7 @@
 // node model.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { limitsCm, toWardrobe } from "./api.js";
 import { START, T, inner, parse, apply, change, parts, price, setSectionCount, setSectionWidth, fitSections } from "./model.js";
 const c = JSON.parse(readFileSync(new URL("catalog.json", import.meta.url), "utf8"));
 const cases = [
@@ -18,7 +19,7 @@ const ok = (s) => assert.ok(Math.abs(s.sections.reduce((a, x) => a + x.width, 0)
 ok(START);
 const wide = change(START, { width: 300 }, c); ok(wide.spec); assert.equal(wide.spec.doors, 3);
 assert.equal(change(START, { width: 500 }, c).spec, START); assert.ok(change(START, { width: 500 }, c).problem);
-ok(setSectionCount(START, 3)); ok(setSectionWidth(START, 0, 60)); assert.equal(setSectionWidth(START, 0, 60).sections[0].width, 60);
+ok(setSectionCount(START, 3)); ok(setSectionWidth(START, 0, 80)); assert.equal(setSectionWidth(START, 0, 80).sections[0].width, 80); assert.equal(setSectionWidth(START, 0, 60), START);
 assert.equal(change(START, { type: "hinged" }, c).spec.depth, 60);
 const r = apply(START, parse("רוחב 500, גובה 250"), c); assert.equal(r.spec.height, 250); assert.equal(r.spec.width, 200); assert.ok(r.problem);
 for (const s of [START, wide.spec, setSectionCount(START, 4), change(START, { type: "hinged" }, c).spec, change(START, { height: 180 }, c).spec])
@@ -27,4 +28,23 @@ assert.ok(price(wide.spec, c).total > price(START, c).total);
 // Same wardrobe as SYN-01 in the synthetic data must cost the same.
 const syn = fitSections({ ...START, front: "לבן", mirror: false, sections: [1, 2].map((i) => ({ width: 1, shelves: i === 1 ? 2 : 3, drawers: i === 1 ? 4 : 0, rails: 1 })) });
 assert.ok(Math.abs(price(syn, c).cost - 7455) < 25, "price drifted from the synthetic data: " + price(syn, c).cost);
+// Every width the site allows must reach the backend with sections it accepts.
+for (const type of ["sliding", "hinged"]) for (let width = c.limitsCm[type].width[0]; width <= 400; width++) {
+  const { spec } = change({ ...START, type }, { width }, c), w = toWardrobe(spec, { items: [] });
+  assert.equal(w.sections.reduce((a, q) => a + q.width_mm, 0) + (w.sections.length + 1) * 17, width * 10, `${type} ${width}`);
+  assert.ok(w.sections.every((q) => q.width_mm >= 250 && q.width_mm <= 1200), `${type} ${width}`);
+  assert.equal(w.fronts.length, w.door_count);
+}
+const items = [
+  ...["לבן", "אגוז"].map((color) => ({ id: "body " + color, category: "body", color, thickness_mm: 17 })), { id: "back", category: "back" },
+  ...["לבן", "אגוז"].map((color) => ({ id: "front " + color, category: "front", color })), { id: "mirror", category: "front", material: "מראה" },
+  ...["basic", "soft"].flatMap((tier) => ["sliding_door", "hinged_door", "drawer", "rail"].map((k) => ({ id: `${k} ${tier}`, category: "hardware", hardware_kind: k, tier }))),
+];
+const sent = toWardrobe({ ...START, type: "hinged", doors: 4, soft: true }, { items });
+assert.deepEqual(sent.fronts.map((f) => f.item_id), ["mirror", "front אגוז", "front אגוז", "front אגוז"]); // right to left
+assert.ok(parts({ ...START, doors: 4 }).find((p) => p.mat === "mirror").pos[0] > 0, "the mirror is drawn on the right");
+assert.deepEqual(sent.body, { item_id: "body לבן", thickness_mm: 17 });
+assert.deepEqual(sent.hardware, { door: "hinged_door soft", drawer: "drawer soft", rail: "rail soft" });
+assert.equal(apply(START, parse("2.5 מגירות"), c).spec.sections[0].drawers, 3);
+assert.deepEqual(limitsCm({ limits_mm: { hinged: { width: [400, 4000], door_width: [300, 600] } } }), { hinged: { width: [40, 400], doorWidth: [30, 60] } });
 console.log("ok", price(START, c).range, T);

@@ -12,7 +12,7 @@ from app.customer import current_request
 from app.database import database
 from app.main import app
 
-URL = "http://127.0.0.1:56421"  # fixed on purpose: tests must never reach a hosted project
+URL = "http://127.0.0.1:26421"  # fixed on purpose: tests must never reach a hosted project
 CONTACT = {
     "contact_name": "לקוח לדוגמה",
     "phone": "050-5550101",
