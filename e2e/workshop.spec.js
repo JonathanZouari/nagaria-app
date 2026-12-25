@@ -38,6 +38,7 @@ test("from planning to an installed wardrobe", async ({ page, context }) => {
   await page.locator("#tel").fill("050-5550101");
   await page.locator("#city").fill("רמת גן");
   await page.locator("#floor").fill("2");
+  await page.locator("#wall").setInputFiles("frontend/work1.webp");
   await page.getByRole("button", { name: "שליחה לנגר" }).click();
   const link = await page.locator("#mine").getAttribute("href");
   const customer = await context.newPage();
@@ -48,6 +49,8 @@ test("from planning to an installed wardrobe", async ({ page, context }) => {
   await page.getByRole("link", { name: "מסך הנגר" }).click();
   const card = page.locator(".card", { hasText: name }), dlg = page.locator("#dlg");
   await card.click();
+  await dlg.getByText("תמונה של הקיר").click();
+  await expect.poll(() => dlg.locator(".wall").evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(100);
   await dlg.getByText("תיקון הארון").click();
   await dlg.locator("#f-width").fill("240");
   await dlg.locator("#f-width").press("Tab");

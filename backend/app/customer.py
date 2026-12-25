@@ -1,6 +1,6 @@
 """What a customer can do. The personal link is the only key, and it opens one request."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
@@ -16,6 +16,7 @@ from app.pricing import Quote, price
 from app.wardrobe import Frozen, Strict, Text, Wardrobe, problems
 
 router = APIRouter(prefix="/api")
+MAX_OPENED_PER_CALLER = 20  # a day
 Shop = Annotated[Workshop, Depends(workshop)]
 
 
@@ -117,10 +118,21 @@ def config(shop: Shop) -> dict:
 
 
 @router.post("/requests", status_code=201)
-def create_request(shop: Shop) -> dict:
+def create_request(shop: Shop, x_real_ip: Annotated[str, Header()] = "") -> dict:
     required_env("LINK_SECRET")  # before saving: a draft without a link is lost
+    if caller := links.caller(x_real_ip):
+        since = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+        query = database().table("requests").select("id").eq("caller", caller)
+        if len(query.gt("created_at", since).execute().data) >= MAX_OPENED_PER_CALLER:
+            raise ApiError(429, "too_many_today", "נפתחו היום יותר מדי ארונות. נסו שוב מחר")
     draft = {"wardrobes": [start(shop).model_dump()]}
-    row = database().table("requests").insert({"draft_design": draft}).execute().data[0]
+    row = (
+        database()
+        .table("requests")
+        .insert({"draft_design": draft, "caller": caller})
+        .execute()
+        .data[0]
+    )
     return {"link_code": links.create(row["id"], row["link_version"]), "draft": draft}
 
 

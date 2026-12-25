@@ -3,8 +3,8 @@ import { MIRROR, frontsOf } from "./model.js";
 const OFFLINE = "לא הצלחנו לשמור. הארון נשאר כאן, ואפשר לנסות שוב.";
 
 export async function call(method, path, { code, body } = {}) {
-  const headers = { ...(body && { "Content-Type": "application/json" }), ...(code && { Authorization: `Bearer ${code}` }) };
-  const reply = await fetch("/api" + path, { method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000), keepalive: path.endsWith("/voice") && method === "DELETE" }).catch(() => null);
+  const headers = { ...(body && { "Content-Type": body instanceof Blob ? body.type : "application/json" }), ...(code && { Authorization: `Bearer ${code}` }) };
+  const reply = await fetch("/api" + path, { method, headers, body: body instanceof Blob ? body : body && JSON.stringify(body), signal: AbortSignal.timeout(20000), keepalive: path.endsWith("/voice") && method === "DELETE" }).catch(() => null);
   if (reply?.status === 204) return null;
   const data = await reply?.json().catch(() => null);
   if (!reply?.ok || !data) throw Object.assign(new Error(data?.error?.message ?? OFFLINE), { code: data?.error?.code ?? "offline" });
@@ -71,6 +71,15 @@ export const openCall = (code, sdp) => call("POST", "/requests/me/voice", { code
 export const closeCall = (code) => call("DELETE", "/requests/me/voice", { code });
 export const saveMessage = (code, body) => call("POST", "/requests/me/messages", { code, body });
 export const askForCall = (code, body) => call("POST", "/requests/me/call", { code, body });
+
+// Drawn again as a smaller JPEG. That also removes the place and time that phones hide inside a photo.
+export async function uploadPhoto(code, file) {
+  const picture = await createImageBitmap(file).catch(() => { throw new Error("לא הצלחנו לפתוח את התמונה. אפשר לבחור תמונה אחרת, או לשלוח בלי תמונה."); });
+  const scale = Math.min(1, 2000 / Math.max(picture.width, picture.height)), canvas = document.createElement("canvas");
+  canvas.width = Math.round(picture.width * scale); canvas.height = Math.round(picture.height * scale);
+  canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
+  await call("POST", "/requests/me/files", { code, body: await new Promise((done) => { canvas.toBlob(done, "image/jpeg", 0.85); }) });
+}
 
 export async function submitRequest(code, contact) {
   try { await call("POST", "/requests/me/submit", { code, body: contact }); }
