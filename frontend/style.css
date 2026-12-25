@@ -50,3 +50,4 @@ dialog{border:0;border-radius:var(--r);padding:24px;width:min(860px,calc(100vw -
 .steps,.works,.who,.two{grid-template-columns:minmax(0,1fr)}.steps li{padding:18px 0}
 .plan{display:block;height:auto}.view{height:54vh}.panel{border:0;overflow:visible}.sum{font-size:16px}.two svg{height:240px}}
 @media(prefers-reduced-motion:reduce){.on .wave i{animation:none;height:70%}}
+.vh{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

@@ -17,7 +17,7 @@
   <button id="mode" type="button" aria-label="מעבר למצב כהה"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
 </header>
 
-<main id="home" class="page">
+<main id="home" class="page" aria-label="דף הבית">
   <section class="scroller" id="scroller">
     <div class="stage" id="stage">
       <img class="poster" src="poster.webp" alt="ארון הזזה לבן עם דלת אגוז ודלת מראה">
@@ -26,9 +26,9 @@
         <h1>הארון שלכם, בדיוק במידה</h1>
         <p>ספרו מה אתם צריכים, או כתבו מידות. הארון נבנה מולכם בתלת-ממד.</p>
         <form class="talk" id="startForm">
-          <div class="say"><button type="button" class="mic" aria-pressed="false" aria-label="דיבור"></button><input id="startText" autocomplete="off" aria-label="איזה ארון תרצו" placeholder="ארון הזזה, שני מטר, ארבע מגירות"></div>
+          <div class="say"><button type="button" class="mic" aria-pressed="false" aria-label="דיבור"></button><input id="startText" type="text" autocomplete="off" aria-label="איזה ארון תרצו" placeholder="ארון הזזה, שני מטר, ארבע מגירות"></div>
           <div class="sizes"><label>רוחב<input id="sW" type="number" inputmode="numeric" placeholder="200"></label><label>גובה<input id="sH" type="number" inputmode="numeric" placeholder="240"></label><label>עומק<input id="sD" type="number" inputmode="numeric" placeholder="60"></label><span>ס״מ</span></div>
-          <button class="go">בנו לי את הארון</button><p class="hear" role="status"></p>
+          <button type="submit" class="go">בנו לי את הארון</button><p class="hear" role="status"></p>
         </form>
       </div>
       <button id="apart" type="button" class="plain">פירוק והרכבה</button>
@@ -42,19 +42,20 @@
   <footer>אבטיפוס. השם, הטקסטים והמחירים הם דוגמה בלבד.</footer>
 </main>
 
-<main id="plan" class="page plan" hidden>
+<main id="plan" class="page plan" aria-label="תכנון ארון" hidden>
+  <h1 class="vh">תכנון ארון</h1>
   <section class="view"><div class="bar" role="group" aria-label="תצוגה"><button type="button" id="v3d" aria-pressed="true">תלת-ממד</button><button type="button" id="v2d" aria-pressed="false">שרטוט</button><button type="button" id="open" aria-pressed="false">להציץ פנימה</button></div>
     <div class="gl" id="planGl"></div><div id="sheet" class="sheet" hidden></div><p class="sum" id="sum"></p></section>
   <aside class="panel">
     <div class="agent"><div class="wave" id="wave" aria-hidden="true"></div><div id="log" class="log" role="log"></div>
-      <form class="say" id="planForm"><button type="button" class="mic" aria-pressed="false" aria-label="דיבור"></button><input id="planText" autocomplete="off" aria-label="הודעה לסוכן" placeholder="למשל: גובה שתיים ארבעים"><button class="send">שליחה</button></form><p class="hear" role="status"></p></div>
+      <form class="say" id="planForm"><button type="button" class="mic" aria-pressed="false" aria-label="דיבור"></button><input id="planText" type="text" autocomplete="off" aria-label="הודעה לסוכן" placeholder="למשל: גובה שתיים ארבעים"><button type="submit" class="send">שליחה</button></form><p class="hear" role="status"></p></div>
     <div id="controls" class="controls"></div>
     <button type="button" class="go wide" id="finish">סיכום והערכת מחיר</button>
   </aside>
 </main>
 
-<main id="workshop" class="page" hidden><div class="boardhead"><h1>בקשות</h1><p class="note">הבקשות והמחירים סינתטיים. בקשה ששולחים ממסך התכנון מופיעה כאן, ונשמרת רק בדפדפן הזה.</p></div><div class="board" id="board"></div></main>
-<dialog id="dlg"></dialog>
+<main id="workshop" class="page" aria-label="מסך הנגר" hidden><div class="boardhead"><h1>בקשות</h1><p class="note">הבקשות והמחירים סינתטיים. בקשה ששולחים ממסך התכנון מופיעה כאן, ונשמרת רק בדפדפן הזה.</p></div><div class="board" id="board"></div></main>
+<dialog id="dlg" aria-label="פרטי הארון"></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>
