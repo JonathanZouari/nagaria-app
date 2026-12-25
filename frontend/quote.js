@@ -33,7 +33,7 @@ function paintDraft(page, resume) {
 }
 
 function paint(page, code, { status, quote, draft }, config, resume) {
-  const spec = fromWardrobe(quote?.wardrobe ?? draft.wardrobes[0], config), open = quote?.status === "sent";
+  const spec = fromWardrobe(quote?.wardrobe ?? draft.wardrobes[0], config), open = status === "quote_sent" && quote?.status === "sent";
   const [title, text] = open ? [quote.expired ? "תוקף ההצעה נגמר" : "הצעת המחיר שלכם", quote.expired ? "אפשר לבקש מהנגר הצעה מעודכנת." : "בדקו את המידות והפרטים לפני שמאשרים."] : STEPS[status];
   const row = (name, value) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`;
   page.innerHTML = `<h1 tabindex="-1">${title}</h1><p>${text}</p>

@@ -106,8 +106,9 @@ def quote_payload(quote: Quote, shop: Workshop) -> dict:
 
 @router.get("/config")
 def config(shop: Shop) -> dict:
-    fields = "id,category,name,material,color,thickness_mm,hardware_kind,tier"  # no prices
-    items = database().table("catalog_items").select(fields).eq("active", True).order("id")
+    # No prices. Inactive items are only for showing a wardrobe that already has them.
+    fields = "id,category,name,material,color,thickness_mm,hardware_kind,tier,active"
+    items = database().table("catalog_items").select(fields).order("id")
     return {
         "limits_mm": shop.settings.limits_mm,
         "items": items.execute().data,
@@ -127,7 +128,7 @@ def create_request(shop: Shop) -> dict:
 def my_request(mine: Mine) -> dict:
     """The customer sees the price that was sent, never costs, markup or an unsent correction."""
     quote = None
-    if mine["status"] not in ("draft", "waiting_carpenter"):
+    if mine["status"] not in ("draft", "waiting_carpenter", "closed_lost"):
         fields = (
             "id,status,subtotal,vat_amount,total,valid_until,expired,design_versions(number,design)"
         )

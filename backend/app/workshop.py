@@ -15,7 +15,7 @@ from app.customer import Shop, must_be_buildable, quote_payload
 from app.database import database
 from app.draft import Change, changed
 from app.errors import ApiError
-from app.pricing import Discount, Totals, price, totals
+from app.pricing import Discount, price, totals
 from app.wardrobe import Frozen, Limits, Mm, Money, Settings, Strict, Text, Wardrobe, WardrobeType
 
 NEXT = {
@@ -45,6 +45,7 @@ router = APIRouter(prefix="/api/workshop", dependencies=[Depends(only_in_develop
 
 class Correction(Strict):
     seen_status: str
+    seen_version: int
     change: Change
 
 
@@ -96,6 +97,7 @@ def _run(function: str, **values) -> object:
     messages = {
         "changed_meanwhile": "הבקשה השתנתה בינתיים. פתחו אותה מחדש",
         "quote_locked": "ההצעה כבר נשלחה, ולכן היא נעולה",
+        "old_prices": "המחיר חושב לפני שהמחירון אושר. צריך לחשב אותו מחדש",
         "not_measured": "אפשר להתחיל ייצור רק אחרי מדידה שהלקוח אישר",
         "still_open": "קודם סוגרים את הבקשה, ואז אפשר למחוק את הפרטים",
     }
@@ -141,7 +143,7 @@ def board() -> dict:
 
 @router.get("/requests/{request_id}")
 def details(request_id: UUID, found: Found) -> dict:
-    quotes = _rows("quotes", request_id, "*,expired,quote_lines(*)")
+    quotes = _rows("quotes", request_id, "*,expired,outdated,quote_lines(*)")
     versions = _rows("design_versions", request_id)
     request = {k: v for k, v in found.items() if k not in ("draft_design", "link_version")}
     for quote in quotes:
@@ -160,53 +162,116 @@ def details(request_id: UUID, found: Found) -> dict:
     }
 
 
-def _latest(request_id: UUID) -> Wardrobe:
+def _latest(request_id: UUID) -> tuple[int, Wardrobe]:
     versions = _rows("design_versions", request_id)
     if not versions:
         raise ApiError(409, "not_submitted", "הלקוח עוד לא שלח את הארון")
-    return Wardrobe.model_validate(versions[-1]["design"]["wardrobes"][0])
+    latest = versions[-1]
+    return latest["number"], Wardrobe.model_validate(latest["design"]["wardrobes"][0])
 
 
-def _new_version(
-    request_id: UUID, seen: str, reason: str, w: Wardrobe, shop: Shop, measured=None
-) -> None:
+def _with_items_of(w: Wardrobe, shop: Shop) -> Shop:
+    """A wardrobe that was already ordered keeps its materials, even discontinued ones."""
+    hardware = w.hardware.model_dump().values()
+    kept = {w.body.item_id, w.back.item_id, *(f.item_id for f in w.fronts), *hardware}
+    return shop._replace(
+        catalog={
+            key: item.model_copy(update={"active": True}) if key in kept else item
+            for key, item in shop.catalog.items()
+        }
+    )
+
+
+def _recomputed(
+    lines: list[dict], custom: list[CustomLine], rates: dict, discount: Discount | None
+) -> tuple[dict, list[dict]]:
+    """The totals and all the lines, with the carpenter's own lines last."""
+    lines = lines + [
+        {
+            "position": len(lines) + i,
+            "kind": "custom",
+            "description": extra.description,
+            "quantity": 1,
+            "unit": "unit",
+            "unit_cost": str(extra.amount),
+            "amount": str(extra.amount),
+        }
+        for i, extra in enumerate(custom, 1)
+    ]
+    cost = sum(Decimal(str(line["amount"])) for line in lines)
+    markup, vat = (Decimal(str(rates[name])) for name in ("markup_rate", "vat_rate"))
+    try:
+        result = totals(cost, markup, vat, discount)
+    except ValueError:
+        raise ApiError(422, "discount_too_big", "ההנחה גדולה מהמחיר", "discount") from None
+    saved = {
+        "subtotal": str(result.subtotal),
+        "vat_amount": str(result.vat),
+        "total": str(result.total),
+        "discount_type": discount and discount.type,
+        "discount_value": discount and str(discount.value),
+    }
+    return saved, lines
+
+
+def _new_quote(request_id: UUID, w: Wardrobe, shop: Shop) -> dict:
+    """Priced again from the price list. The discount and the carpenter's own lines stay."""
     must_be_buildable(w, shop)
+    payload = quote_payload(price(w, shop.catalog, shop.settings), shop)
+    old = _rows("quotes", request_id, "*,quote_lines(*)")[-1]
+    custom = [
+        CustomLine(description=line["description"], amount=line["amount"])
+        for line in sorted(old["quote_lines"], key=lambda line: line["position"])
+        if line["kind"] == "custom"
+    ]
+    discount = None
+    if old["discount_type"]:
+        discount = Discount(type=old["discount_type"], value=old["discount_value"])
+    saved, lines = _recomputed(payload["lines"], custom, payload, discount)
+    return {**payload, **saved, "lines": lines}
+
+
+def _save_version(
+    request_id: UUID,
+    seen: tuple[str, int],
+    reason: str,
+    w: Wardrobe | None,
+    quote: dict | None,
+    measured: dict | None = None,
+) -> None:
+    status, number = seen
     _run(
         "save_version",
         p_request=str(request_id),
-        p_seen=seen,
+        p_seen=status,
+        p_seen_version=number,
         p_reason=reason,
-        p_design={"wardrobes": [w.model_dump()]},
-        p_quote=quote_payload(price(w, shop.catalog, shop.settings), shop),
+        p_design=w and {"wardrobes": [w.model_dump()]},
+        p_quote=quote,
         p_measured=measured,
     )
 
 
 @router.post("/requests/{request_id}/versions")
 def correct(request_id: UUID, correction: Correction, found: Found, shop: Shop) -> dict:
-    after = changed(_latest(request_id), correction.change, shop)
-    _new_version(request_id, correction.seen_status, "carpenter_edit", after, shop)
+    """An empty change only prices the same wardrobe again."""
+    _, before = _latest(request_id)
+    after = changed(before, correction.change, shop)
+    quote = _new_quote(request_id, after, _with_items_of(before, shop))
+    seen = correction.seen_status, correction.seen_version
+    _save_version(request_id, seen, "carpenter_edit", after, quote)
     return {"saved": True}
 
 
 @router.post("/requests/{request_id}/measurements")
 def measure(request_id: UUID, measured: Measured, found: Found, shop: Shop) -> dict:
-    before = _latest(request_id)
-    sizes = measured.model_dump(exclude={"note"})
-    after = changed(before, Change(**sizes), shop)
-    if after != before:
-        _new_version(request_id, "approved", "measurement", after, shop, measured.model_dump())
-        return {"changed": True}
-    _run(
-        "save_version",
-        p_request=str(request_id),
-        p_seen="approved",
-        p_reason="measurement",
-        p_design=None,
-        p_quote=None,
-        p_measured=measured.model_dump(),
-    )
-    return {"changed": False}
+    number, before = _latest(request_id)
+    after = changed(before, Change(**measured.model_dump(exclude={"note"})), shop)
+    differs = after != before
+    quote = _new_quote(request_id, after, _with_items_of(before, shop)) if differs else None
+    seen, sizes = ("approved", number), measured.model_dump()
+    _save_version(request_id, seen, "measurement", after if differs else None, quote, sizes)
+    return {"changed": differs}
 
 
 @router.patch("/quotes/{quote_id}")
@@ -222,33 +287,9 @@ def edit_quote(quote_id: UUID, edit: QuoteEdit) -> dict:
     lines = [
         {**line, "amount": str(edit.amounts.get(line["position"], line["amount"]))} for line in kept
     ]
-    lines += [
-        {
-            "position": len(kept) + i,
-            "kind": "custom",
-            "description": extra.description,
-            "quantity": 1,
-            "unit": "unit",
-            "unit_cost": str(extra.amount),
-            "amount": str(extra.amount),
-        }
-        for i, extra in enumerate(edit.custom, 1)
-    ]
-    cost = sum(Decimal(str(line["amount"])) for line in lines)
-    rates = Decimal(str(rows[0]["markup_rate"])), Decimal(str(rows[0]["vat_rate"]))
-    try:
-        result: Totals = totals(cost, *rates, edit.discount)
-    except ValueError:
-        raise ApiError(422, "discount_too_big", "ההנחה גדולה מהמחיר", "discount") from None
-    saved = {
-        "subtotal": str(result.subtotal),
-        "vat_amount": str(result.vat),
-        "total": str(result.total),
-        "discount_type": edit.discount and edit.discount.type,
-        "discount_value": edit.discount and str(edit.discount.value),
-    }
+    saved, lines = _recomputed(lines, edit.custom, rows[0], edit.discount)
     _run("update_quote", p_quote=str(quote_id), p_totals=saved, p_lines=lines)
-    return {"subtotal": result.subtotal, "vat_amount": result.vat, "total": result.total}
+    return {key: saved[key] for key in ("subtotal", "vat_amount", "total")}
 
 
 @router.post("/quotes/{quote_id}/send")
@@ -350,8 +391,10 @@ def save_settings(edit: SettingsEdit) -> dict:
                 text = "המינימום צריך להיות קטן מהמקסימום"
                 raise ApiError(422, "invalid", text, f"limits_mm.{name}.{field}")
     values = edit.model_dump(mode="json", exclude={"prices_approved"})
-    approved = datetime.now(UTC).isoformat() if edit.prices_approved else None
-    database().table("settings").update({**values, "prices_approved_at": approved}).eq(
-        "id", 1
-    ).execute()
+    table = database().table("settings")
+    # The time of the first approval stays: quotes priced before it are never sent.
+    since = table.select("prices_approved_at").execute().data[0]["prices_approved_at"]
+    approved = (since or datetime.now(UTC).isoformat()) if edit.prices_approved else None
+    values = {**values, "prices_approved_at": approved}
+    database().table("settings").update(values).eq("id", 1).execute()
     return {"saved": True}

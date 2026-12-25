@@ -12,15 +12,16 @@ export async function call(method, path, { code, body } = {}) {
 }
 
 let config = null;
-export async function getConfig() {
-  config ??= await call("GET", "/config");
+export async function getConfig(fresh = false) {
+  if (fresh || !config) config = await call("GET", "/config");
   return config;
 }
 
 export const limitsCm = ({ limits_mm }) => Object.fromEntries(Object.entries(limits_mm).map(([type, limits]) =>
   [type, Object.fromEntries(Object.entries(limits).map(([k, range]) => [k.replace(/_w/, "W"), range.map((v) => v / 10)]))]));
 
-export function toWardrobe(s, { items }) {
+export function toWardrobe(s, { items: all }) {
+  const items = all.filter((i) => i.active);
   const id = (category, fits) => items.find((i) => i.category === category && fits(i))?.id;
   const tier = s.soft ? "soft" : "basic", hardware = (kind) => id("hardware", (i) => i.hardware_kind === kind && i.tier === tier);
   const body = items.find((i) => i.category === "body" && i.color === s.body);

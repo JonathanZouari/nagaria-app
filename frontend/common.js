@@ -22,7 +22,7 @@ export const facts = (s) => esc(`${s.type === "sliding" ? "הזזה" : "פתיח
 
 // Runs a call to the backend: no double clicks, and a failure is shown next to the button so it can be tried again.
 export async function attempt(button, work) {
-  const acts = button.closest(".acts"), note = acts.nextElementSibling ?? acts.insertAdjacentElement("afterend", Object.assign(document.createElement("p"), { className: "fail" }));
+  const acts = button.closest(".acts"), next = acts.nextElementSibling, note = next?.matches("p, [role=status]") ? next : acts.insertAdjacentElement("afterend", Object.assign(document.createElement("p"), { className: "fail" }));
   note.setAttribute("role", "status"); note.textContent = "שומרים…"; button.disabled = true;
   try { return await work(); }
   catch (e) { note.textContent = e.message; button.disabled = false; button.focus(); return { error: e.message }; }

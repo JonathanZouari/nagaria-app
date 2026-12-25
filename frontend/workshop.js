@@ -14,14 +14,14 @@ export function whatsapp(phone, text) {
   window.open(`https://wa.me/${digits.replace(/^0/, "972")}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
 }
 
-let catalog = null, config = null;
+let catalog = null, config = null, opened = null;
 const pressed = (board) => { $("wBoard").setAttribute("aria-pressed", board); $("wPrices").setAttribute("aria-pressed", !board); };
 const failed = (e) => { $("wBody").replaceChildren(); $("wState").textContent = e.code === "offline" ? "אין חיבור לשרת. נסו לרענן." : e.message; };
 
 export async function showWorkshop(limits = catalog) {
   catalog = limits; pressed(true); $("wState").textContent = "טוענים…";
   try {
-    const [data, c] = await Promise.all([call("GET", "/workshop/requests"), getConfig()]); config = c;
+    const [data, c] = await Promise.all([call("GET", "/workshop/requests"), getConfig(true)]); config = c;
     paintBoard(data.requests);
     $("wState").textContent = data.requests.length ? "" : "אין עדיין בקשות. בקשה שנשלחת ממסך התכנון תופיע כאן.";
   } catch (e) { failed(e); }
@@ -47,9 +47,15 @@ function paintBoard(all) {
 
 $("wBody").addEventListener("click", async (e) => {
   const id = e.target.closest("[data-id]")?.dataset.id; if (!id) return;
+  opened = id;
   try { await showRequest(id, { catalog, config }); } catch (error) { $("wState").textContent = error.message; }
 });
-$("dlg").addEventListener("close", () => { if (!$("workshop").hidden && $("wBoard").getAttribute("aria-pressed") === "true") showWorkshop(); });
+$("dlg").addEventListener("close", async () => {
+  if ($("workshop").hidden || $("wBoard").getAttribute("aria-pressed") !== "true") return;
+  await showWorkshop();
+  const card = opened && $("wBody").querySelector(`[data-id="${opened}"]`); opened = null;
+  card?.focus(); if (document.activeElement !== card) $("wBoard").focus();
+});
 $("wBoard").onclick = () => showWorkshop();
 $("wLink").onclick = () => {
   const box = $("dlg");
@@ -82,11 +88,12 @@ function paintPrices(items, s) {
     <div class="acts"><button type="submit" class="go">שמירה</button></div></form>`;
   $("wBody").querySelector("form").onsubmit = (e) => { e.preventDefault(); const button = e.target.querySelector(".go"); attempt(button, async () => {
     const range = (type, k) => [0, 1].map((n) => Math.round(+$(`${type}-${k}-${n}`).value * 10));
+    // Prices first: approval must never reach prices that were not saved.
+    await call("PUT", "/workshop/catalog", { body: items.map((i, n) => ({ id: i.id, name: $(`n${n}`).value, price: +$(`p${n}`).value, active: $(`a${n}`).checked })) });
     await call("PUT", "/workshop/settings", { body: {
       ...Object.fromEntries(NUMBERS.map(([k]) => [k, +$(k).value])), ...Object.fromEntries(RATES.map(([k]) => [k, +(+$(k).value / 100).toFixed(4)])),
       limits_mm: Object.fromEntries(["sliding", "hinged"].map((type) => [type, Object.fromEntries(Object.keys(LIMITS).map((k) => [k, range(type, k)]))])),
       prices_approved: $("real").checked } });
-    await call("PUT", "/workshop/catalog", { body: items.map((i, n) => ({ id: i.id, name: $(`n${n}`).value, price: +$(`p${n}`).value, active: $(`a${n}`).checked })) });
     button.disabled = false; button.closest(".acts").nextElementSibling.textContent = "נשמר. הצעות קיימות לא השתנו.";
   }); };
 }
