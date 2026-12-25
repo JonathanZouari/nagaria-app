@@ -3,7 +3,8 @@ const OFFLINE = "לא הצלחנו לשמור. הארון נשאר כאן, וא�
 
 async function call(method, path, { code, body } = {}) {
   const headers = { ...(body && { "Content-Type": "application/json" }), ...(code && { Authorization: `Bearer ${code}` }) };
-  const reply = await fetch("/api" + path, { method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000) }).catch(() => null);
+  const reply = await fetch("/api" + path, { method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000), keepalive: method === "DELETE" }).catch(() => null);
+  if (reply?.status === 204) return null;
   const data = await reply?.json().catch(() => null);
   if (!reply?.ok || !data) throw Object.assign(new Error(data?.error?.message ?? OFFLINE), { code: data?.error?.code ?? "offline" });
   return data;
@@ -32,17 +33,23 @@ export function toWardrobe(s, { items }) {
   };
 }
 
-// Saves the wardrobe and returns the request's code and its price range, or null when only the carpenter gives a price.
-// `remember` gets a new code at once, so a failure after it does not open another request.
-export async function confirmDraft(spec, savedCode, remember) {
+// Saves the wardrobe and returns the request's code. `remember` gets a new code at once, so a failure after it does not open another request.
+export async function saveDraft(spec, savedCode, remember) {
   const body = toWardrobe(spec, await getConfig());
   const save = async (code) => { await call("PATCH", "/requests/me/draft", { code, body }); return code; };
   const fresh = async () => { const { link_code } = await call("POST", "/requests"); remember(link_code); return save(link_code); };
-  const code = savedCode
-    ? await save(savedCode).catch((e) => { if (["bad_link", "already_submitted"].includes(e.code)) return fresh(); throw e; })
-    : await fresh();
-  return { code, range: (await call("POST", "/requests/me/confirm", { code })).price_range };
+  return savedCode
+    ? save(savedCode).catch((e) => { if (["bad_link", "already_submitted"].includes(e.code)) return fresh(); throw e; })
+    : fresh();
 }
+
+// The price range, or null when only the carpenter gives a price.
+export const priceRange = async (code) => (await call("POST", "/requests/me/confirm", { code })).price_range;
+
+export const openCall = (code, sdp) => call("POST", "/requests/me/voice", { code, body: { sdp, notice_shown: true } });
+export const closeCall = (code) => call("DELETE", "/requests/me/voice", { code });
+export const saveMessage = (code, body) => call("POST", "/requests/me/messages", { code, body });
+export const askForCall = (code, body) => call("POST", "/requests/me/call", { code, body });
 
 export async function submitRequest(code, contact) {
   try { await call("POST", "/requests/me/submit", { code, body: contact }); }
