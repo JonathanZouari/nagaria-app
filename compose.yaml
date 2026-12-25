@@ -1,0 +1,13 @@
+# The whole site at http://localhost:8080, built exactly as it is deployed.
+services:
+  backend:
+    build: backend
+    healthcheck:
+      test: [CMD, .venv/bin/python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 2s
+      retries: 15
+  frontend:
+    build: frontend
+    environment: { BACKEND_URL: "http://backend:8000" }
+    ports: ["8080:8080"]
+    depends_on: { backend: { condition: service_healthy } }
