@@ -35,7 +35,7 @@ export function build(spec) {
   for (const p of parts(spec)) {
     const g = (groups[p.group] ??= root.add(new THREE.Group()).children.at(-1));
     g.name = p.group;
-    const m = new THREE.Mesh(woodBox(p.size), FIXED[p.mat] ?? PAINT[spec[p.mat]]);
+    const m = new THREE.Mesh(woodBox(p.size), FIXED[p.mat] ?? PAINT[spec[p.mat]] ?? PAINT[p.mat]);
     m.position.set(...p.pos); m.castShadow = m.receiveShadow = true; g.add(m);
   }
   return root;

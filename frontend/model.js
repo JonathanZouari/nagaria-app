@@ -8,6 +8,13 @@ export const START = {
   sections: [{ width: 88.6, shelves: 4, drawers: 4, rails: 0 }, { width: 106.3, shelves: 1, drawers: 0, rails: 1 }],
 };
 
+export const MIRROR = "מראה";
+// The front of every door, right to left. `fronts` is empty while all doors look the same.
+export function frontsOf(s) {
+  const { fronts } = s;
+  return Array.from({ length: s.doors }, (_, i) => (fronts ? fronts[Math.min(i, fronts.length - 1)] : s.mirror && i === 0 ? MIRROR : s.front));
+}
+
 const round1 = (n) => Math.round(n * 10) / 10;
 export const inner = (s, n = s.sections.length) => s.width - (n + 1) * T;
 
@@ -57,6 +64,8 @@ export function doorsFor(s, c) {
 
 export function change(s, part, c) {
   let next = { ...s, ...part };
+  if ("front" in part) next = { ...next, fronts: null };
+  else if (s.fronts && "mirror" in part && part.mirror !== s.fronts.includes(MIRROR)) next = { ...next, fronts: s.fronts.map((f, i) => (part.mirror ? (i === 0 ? MIRROR : f) : f === MIRROR ? s.front : f)) };
   if (part.type && part.type !== s.type) {
     const [lo, hi] = c.limitsCm[part.type].depth;
     next = { ...next, depth: Math.min(hi, Math.max(lo, next.depth)) };
@@ -107,15 +116,15 @@ export function parts(s) {
     if (i < s.sections.length - 1) add(`divider${i}`, "divider", "inside", right - t / 2, midY, -0.02, t, bodyH - 2 * t, deep);
     right -= t;
   });
-  const dw = W / s.doors, dhh = bodyH - 0.03, slide = s.type === "sliding";
+  const fronts = frontsOf(s), dw = W / s.doors, dhh = bodyH - 0.03, slide = s.type === "sliding";
   if (slide) {
     add("track_top", "track_top", "gold", 0, H - 0.014, D / 2 + 0.03, W, 0.028, 0.06);
     add("track_bottom", "track_bottom", "gold", 0, P + 0.008, D / 2 + 0.03, W, 0.016, 0.06);
   }
   for (let i = 0; i < s.doors; i++) {
     const g = `door${i}`, x = -W / 2 + dw * (i + 0.5), z = D / 2 + (slide ? 0.018 + (i % 2) * 0.026 : 0.012);
-    const isMirror = s.mirror && i === s.doors - 1;
-    add(g, g, isMirror ? "mirror" : "front", x, midY, z, slide ? dw + 0.025 : dw - 0.004, dhh - (slide ? 0.02 : 0), 0.018);
+    const front = fronts[s.doors - 1 - i];
+    add(g, g, front === MIRROR ? "mirror" : front, x, midY, z, slide ? dw + 0.025 : dw - 0.004, dhh - (slide ? 0.02 : 0), 0.018);
     const side = slide ? (i === 0 ? -1 : 1) : i % 2 ? -1 : 1;
     add(g + "h", g, "gold", x + side * (dw / 2 - 0.045), midY, z + 0.015, 0.018, slide ? 0.9 : 0.18, 0.014);
   }
@@ -207,12 +216,15 @@ export function apply(s, p, c) {
 }
 
 // ---- the voice agent: the same wardrobe in its words, and its changes checked like any other change
-const AGENT = { type: "type", width_cm: "width", height_cm: "height", depth_cm: "depth", doors: "doors", body_color: "body", front_color: "front", mirror: "mirror", soft_close: "soft", sections: "sections" };
+const AGENT = { type: "type", width_cm: "width", height_cm: "height", depth_cm: "depth", doors: "doors", body_color: "body", front_color: "front", mirror: "mirror", fronts_right_to_left: "fronts", soft_close: "soft", sections: "sections" };
 
 export function agentState(s, known) {
   const wardrobe = Object.fromEntries(Object.entries(AGENT).map(([name, key]) => [name, s[key]]));
   wardrobe.sections = s.sections.map((q) => ({ width_cm: q.width, shelves: q.shelves, drawers: q.drawers, rail: !!q.rails }));
-  return { wardrobe, missing: Object.keys(AGENT).filter((name) => !known.has(AGENT[name])) };
+  wardrobe.fronts_right_to_left = frontsOf(s);
+  // Doors that were chosen one by one already answer both questions.
+  if (s.fronts) { delete wardrobe.front_color; delete wardrobe.mirror; }
+  return { wardrobe, missing: Object.keys(AGENT).filter((name) => name in wardrobe && name !== "fronts_right_to_left" && !known.has(AGENT[name])) };
 }
 
 function agentSections(s, given) {
@@ -235,7 +247,10 @@ export function agentChange(s, args, c) {
     const v = args[name];
     if (v === undefined || v === null) continue;
     if (CHOICES[key] && !CHOICES[key].includes(v)) { problems.push(`${v} לא זמין. אפשר לבחור: ${CHOICES[key].join(", ")}.`); continue; }
-    if (key === "sections") {
+    if (key === "fronts") {
+      if (v.length !== spec.doors || !v.every((f) => f === MIRROR || f in COLORS)) { problems.push(`צריך חזית לכל אחת מ-${spec.doors} הדלתות.`); continue; }
+      spec = { ...spec, fronts: v };
+    } else if (key === "sections") {
       const r = agentSections(spec, v);
       if (r.problem) problems.push(r.problem);
       if (r.spec === spec) continue;

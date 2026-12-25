@@ -1,3 +1,4 @@
+import { MIRROR, frontsOf } from "./model.js";
 // The backend: it alone checks limits, computes prices and saves. Sizes there are in millimetres.
 const OFFLINE = "לא הצלחנו לשמור. הארון נשאר כאן, ואפשר לנסות שוב.";
 
@@ -19,16 +20,22 @@ export async function getConfig(fresh = false) {
 export const limitsCm = ({ limits_mm }) => Object.fromEntries(Object.entries(limits_mm).map(([type, limits]) =>
   [type, Object.fromEntries(Object.entries(limits).map(([k, range]) => [k.replace(/_w/, "W"), range.map((v) => v / 10)]))]));
 
+// The colours that can be ordered now, or null when the price list is empty or unknown.
+export function colorsOf({ items }) {
+  const of = (category) => [...new Set(items.filter((i) => i.active && i.category === category).map((i) => (i.material === MIRROR ? MIRROR : i.color)))];
+  return items.length ? { body: of("body"), front: of("front") } : null;
+}
+
 export function toWardrobe(s, { items: all }) {
   const items = all.filter((i) => i.active);
   const id = (category, fits) => items.find((i) => i.category === category && fits(i))?.id;
   const tier = s.soft ? "soft" : "basic", hardware = (kind) => id("hardware", (i) => i.hardware_kind === kind && i.tier === tier);
   const body = items.find((i) => i.category === "body" && i.color === s.body);
-  const front = id("front", (i) => i.color === s.front), mirror = id("front", (i) => i.material === "מראה");
+  const front = (name) => id("front", (i) => (name === MIRROR ? i.material === MIRROR : i.color === name));
   return {
     type: s.type, width_mm: s.width * 10, height_mm: s.height * 10, depth_mm: s.depth * 10, door_count: s.doors,
     body: { item_id: body?.id, thickness_mm: body?.thickness_mm }, back: { item_id: id("back", () => true) },
-    fronts: Array.from({ length: s.doors }, (_, i) => ({ item_id: s.mirror && i === 0 ? mirror : front })), // right to left
+    fronts: frontsOf(s).map((name) => ({ item_id: front(name) })), // right to left
     hardware: { door: hardware(s.type + "_door"), drawer: hardware("drawer"), rail: hardware("rail") },
     sections: s.sections.map((q) => ({ width_mm: Math.round(q.width * 10), shelves: q.shelves, drawers: q.drawers, rails: q.rails })),
   };
@@ -36,13 +43,15 @@ export function toWardrobe(s, { items: all }) {
 
 // The other way: a saved wardrobe as the screens draw it.
 export function fromWardrobe(w, { items }) {
-  const find = (id) => items.find((i) => i.id === id), fronts = w.fronts.map((f) => find(f.item_id)), mirror = (i) => i?.material === "מראה";
-  return {
+  const find = (id) => items.find((i) => i.id === id), fronts = w.fronts.map((f) => find(f.item_id)), mirror = (i) => i?.material === MIRROR;
+  const names = fronts.map((i) => (mirror(i) ? MIRROR : (i?.color ?? "לבן")));
+  const spec = {
     type: w.type, width: w.width_mm / 10, height: w.height_mm / 10, depth: w.depth_mm / 10, doors: w.door_count,
     body: find(w.body.item_id)?.color ?? "לבן", front: fronts.find((i) => i && !mirror(i))?.color ?? "לבן",
     mirror: fronts.some(mirror), soft: find(w.hardware.door)?.tier === "soft",
     sections: w.sections.map((q) => ({ width: q.width_mm / 10, shelves: q.shelves, drawers: q.drawers, rails: q.rails })),
   };
+  return names.join() === frontsOf(spec).join() ? spec : { ...spec, fronts: names };
 }
 
 // Saves the wardrobe and returns the request's code. `remember` gets a new code at once, so a failure after it does not open another request.

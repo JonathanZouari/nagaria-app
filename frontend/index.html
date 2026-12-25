@@ -11,11 +11,21 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 </head>
 <body>
+<button type="button" id="skip" class="skip">דילוג לתוכן</button>
 <header class="top">
   <a class="name" href="#home">הנגרייה</a>
   <nav aria-label="ראשי"><a href="#home">דף הבית</a><a href="#plan">תכנון ארון</a><a href="#workshop">מסך הנגר</a></nav>
+  <button type="button" class="plain" id="access" popovertarget="accessMenu">נגישות</button>
   <button id="mode" type="button" aria-label="מעבר למצב כהה"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
 </header>
+<div id="accessMenu" class="menu" popover role="group" aria-label="התאמות נגישות">
+  <b id="textSize">גודל הטקסט</b><div class="seg" role="group" aria-labelledby="textSize"><button type="button" data-text="100">100%</button><button type="button" data-text="125">125%</button><button type="button" data-text="150">150%</button></div>
+  <label class="check"><input type="checkbox" id="a-contrast"> ניגודיות גבוהה</label>
+  <label class="check"><input type="checkbox" id="a-still"> עצירת תנועה</label>
+  <label class="check"><input type="checkbox" id="a-captions"> כתוביות בשיחה עם הסוכן</label>
+  <button type="button" class="plain" id="a-reset">חזרה להגדרות הרגילות</button>
+  <button type="button" class="plain" id="a-ask">פנייה בנושא נגישות</button>
+</div>
 
 <main id="home" class="page" aria-label="דף הבית">
   <section class="scroller" id="scroller">
@@ -31,7 +41,7 @@
           <button type="submit" class="go" disabled>בנו לי את הארון</button><p class="hear" role="status"></p>
         </form>
       </div>
-      <button id="apart" type="button" class="plain">פירוק והרכבה</button>
+      <div class="stepper" role="group" aria-label="שלבי הארון"><button type="button" class="plain" id="stepBack">הקודם</button><p id="stepText" role="status"></p><button type="button" class="plain" id="stepOn">הבא</button></div>
     </div>
   </section>
   <section class="band"><h2>איך זה עובד</h2>
@@ -44,13 +54,16 @@
 
 <main id="plan" class="page plan" aria-label="תכנון ארון" hidden>
   <h1 class="vh">תכנון ארון</h1>
-  <section class="view"><div class="bar" role="group" aria-label="תצוגה"><button type="button" id="v3d" aria-pressed="true">תלת-ממד</button><button type="button" id="v2d" aria-pressed="false">שרטוט</button><button type="button" id="open" aria-pressed="false">להציץ פנימה</button></div>
+  <section class="view"><div class="bar" role="group" aria-label="תצוגה"><button type="button" id="v3d" aria-pressed="true">תלת-ממד</button><button type="button" id="v2d" aria-pressed="false">שרטוט</button><button type="button" id="open" aria-pressed="false">להציץ פנימה</button><button type="button" id="turnL" aria-label="סיבוב הארון שמאלה">↶</button><button type="button" id="turnR" aria-label="סיבוב הארון ימינה">↷</button></div>
     <div class="gl" id="planGl"></div><div id="sheet" class="sheet" hidden></div><p class="caption" id="caption" aria-hidden="true" hidden></p><p class="sum" id="sum"></p></section>
   <aside class="panel">
     <div class="agent"><div class="wave" id="wave" aria-hidden="true"></div><div id="log" class="log" role="log"></div>
       <form class="say" id="planForm"><button type="button" class="mic" id="talk" aria-pressed="false" aria-label="שיחה קולית עם הסוכן"></button><input id="planText" type="text" autocomplete="off" aria-label="הודעה לסוכן" placeholder="למשל: גובה שתיים ארבעים"><button type="submit" class="send">שליחה</button></form><p class="hear" id="callState" role="status"></p></div>
+    <div id="ready" class="answers" role="group" aria-label="תשובות מוכנות"></div>
+    <p id="changed" class="vh" role="status"></p>
     <button type="button" class="plain" id="undo" disabled>ביטול השינוי האחרון</button>
     <div id="controls" class="controls"></div>
+    <details class="cells" open><summary>הארון בטבלה</summary><div id="cells" tabindex="0" role="group" aria-label="טבלת הארון"></div></details>
     <button type="button" class="go wide" id="finish">סיכום והערכת מחיר</button>
   </aside>
 </main>

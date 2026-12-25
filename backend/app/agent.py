@@ -96,6 +96,11 @@ def tools(shop: Workshop) -> list[dict]:
         "body_color": {"type": "string", "enum": _colors(shop, "body")},
         "front_color": {"type": "string", "enum": _colors(shop, "front")},
         "mirror": {"type": "boolean", "description": "דלת אחת עם מראה"},
+        "fronts_right_to_left": {
+            "type": "array",
+            "items": {"type": "string", "enum": [*_colors(shop, "front"), "מראה"]},
+            "description": "רק כשהדלתות שונות זו מזו: חזית לכל דלת, מימין לשמאל",
+        },
         "soft_close": {"type": "boolean", "description": "טריקה שקטה"},
         "sections": {
             "type": "array",
@@ -105,6 +110,9 @@ def tools(shop: Workshop) -> list[dict]:
             "description": "כל התאים, מימין לשמאל",
         },
     }
+    if not any(i.active and i.material == "מראה" for i in shop.catalog.values()):
+        del wardrobe["mirror"]
+        wardrobe["fronts_right_to_left"]["items"]["enum"].remove("מראה")
     reasons = ["asked_for_person", "complaint", "discount", "date", "unsupported"]
     return [
         function(

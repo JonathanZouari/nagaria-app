@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { limitsCm, fromWardrobe, toWardrobe } from "./api.js";
-import { START, T, agentChange, agentState, inner, parse, apply, change, parts, setSectionCount, setSectionWidth } from "./model.js";
+import { START, T, agentChange, agentState, inner, parse, apply, change, parts, setSectionCount, setSectionWidth, frontsOf } from "./model.js";
 const c = JSON.parse(readFileSync(new URL("catalog.json", import.meta.url), "utf8"));
 const cases = [
   ["ארון הזזה, רוחב שני מטר, גובה שתיים ארבעים, עומק שישים, עם ארבע מגירות", { width: 200, height: 240, depth: 60, drawers: 4, type: "sliding" }],
@@ -60,4 +60,9 @@ assert.deepEqual(fromWardrobe(toWardrobe(START, { items: small }), { items: smal
 const gone = small.map((i) => ({ ...i, active: i.id !== "w" }));
 assert.equal(fromWardrobe(toWardrobe(START, { items: small }), { items: gone }).front, "אגוז");
 assert.equal(toWardrobe(START, { items: gone }).fronts[1].item_id, undefined);
+// Doors chosen one by one: "no mirror" changes only the mirror, and nothing is asked again.
+const doors = agentChange(START, { fronts_right_to_left: ["מראה", "כחול"] }, c).spec;
+assert.deepEqual(agentChange(doors, { mirror: false }, c).spec.fronts, ["אגוז", "כחול"]);
+assert.ok(!agentState(doors, new Set()).missing.some((n) => ["mirror", "front_color"].includes(n)));
+assert.deepEqual(frontsOf(change(doors, { width: 280, doors: 3 }, c).spec), ["מראה", "כחול", "כחול"]);
 console.log("ok", T);
