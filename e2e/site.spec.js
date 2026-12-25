@@ -64,10 +64,9 @@ test("a late answer never lands on a newer wardrobe", async ({ page }) => {
 });
 
 test("contact details saved by an older version are removed", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("nagar-cards", JSON.stringify([{ id: "R1", name: "ישן", tel: "050-5550101", stage: 0, at: 0 }])));
+  await page.addInitScript(() => localStorage.setItem("nagar-cards", '[{"tel":"050-5550101"}]'));
   await page.goto("/#workshop");
-  await expect(page.locator(".card", { hasText: "ישן" })).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("nagar-cards"))).not.toContain("050");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("nagar-cards"))).toBeNull();
 });
 
 test("an approved range is shown as an estimate", async ({ page }) => {
@@ -81,17 +80,6 @@ test("an approved range is shown as an estimate", async ({ page }) => {
   await page.getByRole("button", { name: "המידות נכונות" }).click();
   await expect(page.locator("#dlg .total")).toHaveText("9,700 עד 13,100 ₪");
   await expect(page.locator("#dlg")).toContainText("הערכה בלבד");
-});
-
-test("a sent quote is locked in the workshop demo", async ({ page }) => {
-  await page.goto("/#workshop");
-  const card = page.locator(".card", { hasText: "לקוח לדוגמה 01" });
-  await card.click();
-  await expect(page.locator("#dlg .warn")).toBeVisible(); // demo prices must be marked as synthetic
-  await expect(page.locator("#l0")).toBeEnabled();
-  await page.locator("#fwd").click();
-  await card.click();
-  await expect(page.locator("#l0")).toBeDisabled();
 });
 
 test("a click before the code has loaded does not lose the customer's text", async ({ page }) => {

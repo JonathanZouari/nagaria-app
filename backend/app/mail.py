@@ -16,7 +16,7 @@ SUBJECTS = {
 
 
 def notify(event: str) -> None:
-    """Runs after the reply was sent. The request is already saved and on the board if this fails."""
+    """Runs after the reply was sent. If it fails, the request is still on the board."""
     key, to = os.getenv("RESEND_API_KEY"), os.getenv("WORKSHOP_EMAIL")
     if not key or not to:
         return

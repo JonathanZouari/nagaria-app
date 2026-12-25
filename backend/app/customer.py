@@ -3,7 +3,6 @@
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header
 from postgrest.exceptions import APIError
@@ -16,7 +15,6 @@ from app.errors import ApiError
 from app.pricing import Quote, price
 from app.wardrobe import Frozen, Strict, Text, Wardrobe, problems
 
-ISRAEL = ZoneInfo("Asia/Jerusalem")
 router = APIRouter(prefix="/api")
 Shop = Annotated[Workshop, Depends(workshop)]
 
@@ -56,7 +54,7 @@ class Decision(Frozen):
 def current_request(authorization: Annotated[str, Header()] = "") -> dict:
     code = authorization.removeprefix("Bearer ")
     if request_id := links.request_id(code):
-        fields = "id,status,draft_design,link_version,last_activity_at"
+        fields = "id,status,draft_design,link_version,last_activity_at,needs_call_reason"
         rows = database().table("requests").select(fields).eq("id", request_id).execute().data
         if rows and links.opens(code, request_id, rows[0]["link_version"]):
             return rows[0]
@@ -130,17 +128,14 @@ def my_request(mine: Mine) -> dict:
     """The customer sees the price that was sent, never costs, markup or an unsent correction."""
     quote = None
     if mine["status"] not in ("draft", "waiting_carpenter"):
-        fields = "id,status,subtotal,vat_amount,total,valid_until,design_versions(number,design)"
+        fields = (
+            "id,status,subtotal,vat_amount,total,valid_until,expired,design_versions(number,design)"
+        )
         query = database().table("quotes").select(fields).eq("request_id", mine["id"])
         rows = query.in_("status", ["sent", "approved"]).execute().data
         if rows:
             version = rows[0].pop("design_versions")
-            expired = rows[0]["valid_until"] < datetime.now(ISRAEL).date().isoformat()
-            quote = {
-                **rows[0],
-                "expired": rows[0]["status"] == "sent" and expired,
-                "wardrobe": version["design"]["wardrobes"][0],
-            }
+            quote = {**rows[0], "wardrobe": version["design"]["wardrobes"][0]}
     return {"status": mine["status"], "draft": mine["draft_design"], "quote": quote}
 
 

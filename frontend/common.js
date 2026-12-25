@@ -1,0 +1,33 @@
+// Small pieces that every screen uses.
+import { T, parts } from "./model.js";
+export const $ = (id) => document.getElementById(id), root = document.documentElement;
+export const esc = (t) => String(t).replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`), nis = (n) => n.toLocaleString("he-IL", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + " ₪";
+export const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("nagar-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("nagar-" + k, JSON.stringify(v)); } catch { /* private window: keep working without saving */ } } };
+
+// ---- drawing: the same parts as the 3D view, seen from the front
+export function drawing(s, dims = true) {
+  const pad = dims ? 26 : 2, W = s.width, H = s.height, x0 = pad, y0 = 4;
+  const rects = parts(s).filter((p) => !/^(back|door|track)/.test(p.group) && !/\d[lrbf]$/.test(p.name)).map((p) => {
+    const [w, h] = [p.size[0] * 100, p.size[1] * 100];
+    return `<rect class="${p.mat === "gold" ? "gold" : ""}" x="${(x0 + W / 2 + p.pos[0] * 100 - w / 2).toFixed(1)}" y="${(y0 + H - p.pos[1] * 100 - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>`;
+  }).join("");
+  let x = x0 + W - T;
+  const secs = dims ? s.sections.map((q) => { const m = x - q.width / 2; x -= q.width + T; return `<text x="${m}" y="${y0 + H + 12}">${Math.round(q.width)}</text>`; }).join("") : "";
+  const d = dims ? `${secs}<path d="M${x0} ${y0 + H + 19}h${W}M${x0} ${y0 + H + 15}v8M${x0 + W} ${y0 + H + 15}v8M${x0 - 8} ${y0}v${H}M${x0 - 12} ${y0}h8M${x0 - 12} ${y0 + H}h8"/><text x="${x0 + W / 2}" y="${y0 + H + 31}" style="font-size:12px;font-weight:700">${W}</text><text x="0" y="0" transform="translate(${x0 - 13} ${y0 + H / 2}) rotate(-90)" style="font-size:12px;font-weight:700">${H}</text>` : "";
+  return `<svg class="draw" direction="ltr" viewBox="0 0 ${W + pad + 4} ${H + (dims ? 40 : 8)}" role="img" aria-label="שרטוט חזית, רוחב ${W} וגובה ${H} סנטימטר">${rects}${d}</svg>`;
+}
+
+const count = (n, one, many) => (n === 0 ? "" : n === 1 ? `, ${one}` : `, ${n} ${many}`);
+export const facts = (s) => esc(`${s.type === "sliding" ? "הזזה" : "פתיחה"}, ${s.doors} דלתות${s.mirror ? ", אחת מראה" : ""}. חזית ${s.front}, גוף ${s.body}. ${s.sections.map((q, i) => `תא ${i + 1}: ${Math.round(q.width)} ס״מ${count(q.drawers, "מגירה אחת", "מגירות")}${count(q.shelves, "מדף אחד", "מדפים")}${q.rails ? ", מוט תלייה" : ""}`).join(". ")}.`);
+
+// Runs a call to the backend: no double clicks, and a failure is shown next to the button so it can be tried again.
+export async function attempt(button, work) {
+  const acts = button.closest(".acts"), note = acts.nextElementSibling ?? acts.insertAdjacentElement("afterend", Object.assign(document.createElement("p"), { className: "fail" }));
+  note.setAttribute("role", "status"); note.textContent = "שומרים…"; button.disabled = true;
+  try { return await work(); }
+  catch (e) { note.textContent = e.message; button.disabled = false; button.focus(); return { error: e.message }; }
+}
+
+export const ago = (t) => { const hours = Math.round((Date.now() - new Date(t)) / 36e5); return hours < 1 ? "עכשיו" : hours === 1 ? "לפני שעה" : hours < 24 ? `לפני ${hours} שעות` : hours < 48 ? "אתמול" : `לפני ${Math.round(hours / 24)} ימים`; };
+export const day = (t) => new Date(t).toLocaleDateString("he-IL");
+export const personalLink = (code) => `${location.origin}/#quote/${code}`;

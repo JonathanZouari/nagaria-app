@@ -55,4 +55,18 @@ dialog{border:0;border-radius:var(--r);padding:24px;width:min(860px,calc(100vw -
 dialog .check{display:flex;align-items:center;gap:10px;min-height:46px}dialog .check input{width:22px;height:22px}
 #send label{display:block;margin-top:8px}#send .check{display:flex}
 .caption{position:absolute;inset-inline:16px;bottom:64px;margin-inline:auto;width:fit-content;max-width:min(640px,calc(100% - 32px));max-height:5.4em;overflow:hidden;display:flex;align-items:end;padding:10px 16px;border-radius:var(--r);background:#211d1ae6;color:#fff;font-size:20px;line-height:1.35;pointer-events:none}
+.incall{display:grid;gap:10px;margin-top:16px;padding:12px;border-radius:var(--r);background:var(--soft)}.said{font-size:19px}.said:empty{display:none}dialog h2:focus{outline:0}
 #notice p+p{margin-top:8px}dialog>.plain{margin-top:12px}#undo:disabled{opacity:.55}
+.boardhead .acts{margin:14px 0 6px}.boardhead [aria-pressed=true]{background:var(--soft);border-color:var(--walnut);font-weight:700}
+.card .mark{font-weight:700;color:var(--ink);border-inline-start:4px solid var(--gold);padding-inline-start:8px;margin-top:4px}.card .mark.soft{border-color:var(--line);font-weight:400}
+.archive,.prices{padding:0 max(2vw,16px) 40px}.archive ul{list-style:none;padding:0;display:grid;gap:8px}
+.prices{display:grid;gap:14px;max-width:1000px;padding-top:12px}.prices h2,.quote h2{font-size:24px;margin-top:12px}.scrollx{overflow-x:auto}
+.plainTable{width:100%;border-collapse:collapse}.plainTable th,.plainTable td{text-align:start;padding:6px 8px;border-bottom:1px solid var(--line)}.plainTable input:not([type=checkbox]),.prices .fields input,.quote textarea,dialog textarea,dialog select{width:100%;min-width:76px;min-height:44px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);padding:6px 10px}.plainTable input[type=checkbox],.prices .check input{width:24px;height:24px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:end;margin:10px 0}.prices .check{display:flex;gap:10px;align-items:center;min-height:46px}
+.flag{background:var(--soft);border-radius:var(--r);padding:12px 14px;margin-bottom:12px}dialog small{font-size:15px;font-weight:400;color:var(--dim)}dialog details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-weight:700;min-height:32px}.events{padding-inline-start:20px}
+.extra{display:grid;grid-template-columns:2fr 1fr auto;gap:8px;align-items:end;margin-top:8px}#addLine{margin-top:10px}
+.quote{max-width:1000px;margin:0 auto;padding:36px 16px;display:grid;gap:18px;justify-items:start}.quote h1{font-size:clamp(30px,4vw,46px)}.quote h1:focus,.quote h2:focus{outline:0}.quote .two,.quote form{width:100%}.quote .two>div{display:grid;gap:14px;align-content:start}
+#mine{overflow-wrap:anywhere}
+.page{scroll-margin-top:90px}
+@page{margin:16mm}
+@media print{.top,.noprint,dialog,#decide{display:none!important}body{background:#fff;color:#000}.quote{padding:0}.quote .two{grid-template-columns:1fr 1fr}}

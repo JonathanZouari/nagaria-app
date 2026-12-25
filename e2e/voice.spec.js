@@ -73,11 +73,48 @@ test("the agent shows the summary, and only then the contact form", async ({ pag
   await act("show_summary");
   await expect(page.getByRole("heading", { name: "הכול נכון?" })).toBeVisible();
   await expect(page.locator("#send")).toHaveCount(0);
+  await act("confirm_summary"); // before the customer said anything
+  await expect.poll(() => page.evaluate(() => window.sent.filter((e) => e.item?.type === "function_call_output").length)).toBe(2);
+  await expect(page.locator("#send")).toHaveCount(0);
+  await page.evaluate(() => window.hear({ type: "input_audio_buffer.committed", item_id: "i2" }));
   await act("confirm_summary");
   await expect(page.locator("#send")).toBeVisible();
+  await page.locator("#who").fill("לקוח לדוגמה");
+  // A change by voice takes the customer back to a new summary, and keeps what was typed.
+  await page.evaluate((call) => window.hear({ type: "response.done", response: { status: "completed", output: [call] } }), wide);
+  await expect(page.locator("#send")).toHaveCount(0);
+  await expect(page.locator("#dlg svg").first()).toContainText("240");
+  await page.getByRole("button", { name: "המידות נכונות" }).click();
+  await expect(page.locator("#who")).toHaveValue("לקוח לדוגמה");
   await page.getByRole("button", { name: "סיום השיחה הקולית" }).click();
   expect(await page.evaluate(() => window.stopped)).toBe(1);
   await expect(page.locator("#send")).toBeVisible();
+});
+
+test("leaving while it connects closes the microphone", async ({ page }) => {
+  let release; const held = new Promise((r) => { release = r; });
+  await page.route("**/api/requests/me/voice", async (route) => { await held; await route.fulfill({ json: { sdp: "v=0", conversation_id: "k", max_seconds: 600 } }).catch(() => {}); });
+  await page.goto("/#plan");
+  await page.getByRole("button", { name: "שיחה קולית עם הסוכן" }).click();
+  await page.getByRole("button", { name: "מתחילים לדבר" }).click();
+  await expect(page.locator("#callState")).toHaveText("מתחברים…");
+  await page.waitForFunction(() => window.channel);
+  await page.evaluate(() => { location.hash = "#home"; });
+  await expect.poll(() => page.evaluate(() => window.stopped)).toBe(1);
+  release();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.sent)).toEqual([]);
+});
+
+test("a typed message waits until the agent finished its answer", async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => window.hear({ type: "response.created" }));
+  await page.locator("#planText").fill("עומק שישים");
+  await page.locator("#planText").press("Enter");
+  const asked = () => page.evaluate(() => window.sent.filter((e) => e.type === "response.create").length);
+  expect(await asked()).toBe(1); // only the greeting
+  await page.evaluate(() => window.hear({ type: "response.done", response: { status: "completed", output: [] } }));
+  expect(await asked()).toBe(2);
 });
 
 test("without a microphone the customer can go on in writing", async ({ page }) => {

@@ -1,10 +1,10 @@
-import { START, T, DIMS, COLORS, parse, apply, change, doorsFor, fitSections, agentChange, agentState, parts, price, sectionCounts, setSectionCount, setSectionWidth } from "./model.js";
+import { START, DIMS, COLORS, parse, apply, change, doorsFor, fitSections, agentChange, agentState, sectionCounts, setSectionCount, setSectionWidth } from "./model.js";
 import { askForCall, closeCall, getConfig, limitsCm, openCall, priceRange, saveDraft, saveMessage, submitRequest } from "./api.js";
 import { startCall } from "./voice.js";
-const $ = (id) => document.getElementById(id), root = document.documentElement;
-const esc = (t) => String(t).replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`), nis = (n) => n.toLocaleString("he-IL") + " ₪";
-const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("nagar-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("nagar-" + k, JSON.stringify(v)); } catch { /* private window: keep working without saving */ } } };
-let catalog = await (await fetch("catalog.json")).json(); // synthetic: first limits, and the workshop demo
+import { $, attempt, drawing, facts, nis, personalLink, root, store } from "./common.js";
+import { showQuote } from "./quote.js";
+import { showWorkshop } from "./workshop.js";
+let catalog = await (await fetch("catalog.json")).json(); // synthetic: only the limits, until the backend answers
 getConfig().then((c) => { catalog = { ...catalog, limitsCm: limitsCm(c) }; }).catch((e) => console.error("Backend limits are not available:", e.code));
 const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 if (still) root.classList.add("still");
@@ -15,27 +15,16 @@ mode(store.get("mode", "light"));
 $("mode").onclick = () => mode(root.dataset.mode === "dark" ? "light" : "dark");
 
 // ---- pages
-const pages = ["home", "plan", "workshop"];
+localStorage.removeItem("nagar-cards"); // the old demo board kept contact details here
+const pages = ["home", "plan", "workshop", "quote"];
 function route() {
-  const at = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  const [name, code] = location.hash.slice(1).split("/"), at = pages.includes(name) ? name : "home";
   pages.forEach((p) => { $(p).hidden = p !== at; });
   document.querySelectorAll(".top nav a").forEach((a) => (a.hash === "#" + at ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
-  scrollTo(0, 0); stopMic(); if (at !== "plan") call?.stop();
+  scrollTo(0, 0); stopMic(); if (at !== "plan") hangUp?.();
   if (at === "plan") showPlan();
-  if (at === "workshop") paintBoard();
-}
-
-// ---- drawing: the same parts as the 3D view, seen from the front
-export function drawing(s, dims = true) {
-  const pad = dims ? 26 : 2, W = s.width, H = s.height, x0 = pad, y0 = 4;
-  const rects = parts(s).filter((p) => !/^(back|door|track)/.test(p.group) && !/\d[lrbf]$/.test(p.name)).map((p) => {
-    const [w, h] = [p.size[0] * 100, p.size[1] * 100];
-    return `<rect class="${p.mat === "gold" ? "gold" : ""}" x="${(x0 + W / 2 + p.pos[0] * 100 - w / 2).toFixed(1)}" y="${(y0 + H - p.pos[1] * 100 - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>`;
-  }).join("");
-  let x = x0 + W - T;
-  const secs = dims ? s.sections.map((q) => { const m = x - q.width / 2; x -= q.width + T; return `<text x="${m}" y="${y0 + H + 12}">${Math.round(q.width)}</text>`; }).join("") : "";
-  const d = dims ? `${secs}<path d="M${x0} ${y0 + H + 19}h${W}M${x0} ${y0 + H + 15}v8M${x0 + W} ${y0 + H + 15}v8M${x0 - 8} ${y0}v${H}M${x0 - 12} ${y0}h8M${x0 - 12} ${y0 + H}h8"/><text x="${x0 + W / 2}" y="${y0 + H + 31}" style="font-size:12px;font-weight:700">${W}</text><text x="0" y="0" transform="translate(${x0 - 13} ${y0 + H / 2}) rotate(-90)" style="font-size:12px;font-weight:700">${H}</text>` : "";
-  return `<svg class="draw" direction="ltr" viewBox="0 0 ${W + pad + 4} ${H + (dims ? 40 : 8)}" role="img" aria-label="שרטוט חזית, רוחב ${W} וגובה ${H} סנטימטר">${rects}${d}</svg>`;
+  if (at === "workshop") showWorkshop(catalog);
+  if (at === "quote") showQuote(code, (s) => { request.code = code; known = new Set(Object.keys(s)); update(s); past = []; $("undo").disabled = true; location.hash = "#plan"; });
 }
 
 // ---- speech to text, one microphone at a time
@@ -73,7 +62,7 @@ function nextQuestion() {
 }
 function hearText(text) {
   say(text, true);
-  if (call) { call.type(text); keep("customer", text); return; }
+  if (call) { answered = true; call.type(text); keep("customer", text); return; }
   let p = parse(text, pending);
   if (p.handoff) {
     say({ call: "אעביר את הבקשה לנגר, כדי שיחזור אליכם. לחצו על הסיכום והשאירו פרטים.", unsupported: "כרגע אפשר לתכנן כאן ארונות הזזה ופתיחה. את הבקשה הזו אעביר לנגר.", discount: "אני לא יכול לאשר הנחה. אצרף את הבקשה, והנגר יחזור אליכם." }[p.handoff]); return;
@@ -90,6 +79,7 @@ function update(s, byAgent = false) {
   $("undo").disabled = !past.length;
   spec = s; store.set("spec", s); store.set("known", [...known]); sec = Math.min(sec, s.sections.length - 1); paintControls(); paintView();
   if (!byAgent) tellAgent();
+  if (summaryOf && $("dlg").open && summaryOf !== s) openSummary(); // what is confirmed is always what is shown
 }
 $("undo").onclick = () => { const before = past.at(-1); past = past.slice(0, -1); const rest = past; update(before); past = rest; $("undo").disabled = !past.length; say(`השינוי בוטל. עכשיו: ${$("sum").textContent}.`); if ($("undo").disabled) $("planText").focus(); };
 
@@ -171,18 +161,30 @@ const request = {
 };
 const remember = (c) => { request.code = c; };
 // ---- the voice conversation. The agent only asks; every change goes through the same checks as a button.
-let call = null, conversation = "", noticed = false, saving = Promise.resolve();
+let call = null, hangUp = null, conversation = "", turn = 0, noticed = false, keeping = Promise.resolve(), saving = Promise.resolve();
 const STATES = { connecting: "מתחברים…", listening: "הסוכן מקשיב", thinking: "הסוכן חושב…", speaking: "הסוכן מדבר" };
 function showState(name) {
   $("callState").textContent = STATES[name] ?? ""; $("talk").setAttribute("aria-pressed", !!name);
   $("talk").setAttribute("aria-label", name ? "סיום השיחה" : "שיחה קולית עם הסוכן");
   $("wave").parentElement.classList.toggle("on", name === "listening" || name === "speaking");
 }
-const keep = (role, text) => { if (text && conversation) saveMessage(request.code, { conversation_id: conversation, role, text: text.slice(0, 4000) }).catch((e) => console.error("Transcript line not saved:", e.code)); };
+function keep(role, text, position = ++turn) {
+  if (!text || !conversation) return;
+  const code = request.code, line = { conversation_id: conversation, role, text: text.slice(0, 4000), position }, save = () => saveMessage(code, line);
+  keeping = keeping.then(save).catch(save).catch((e) => console.error("Transcript line not saved:", e.code));
+}
 const stateText = () => `מצב הארון: ${JSON.stringify(agentState(spec, known))}`;
 let telling = 0;
 function tellAgent() { clearTimeout(telling); if (call) telling = setTimeout(() => call?.tell("הלקוח שינה בעצמו על המסך. " + stateText()), 600); }
-function stopButton() { const b = Object.assign(document.createElement("button"), { type: "button", className: "plain", textContent: "סיום השיחה הקולית" }); b.onclick = () => { call?.stop(); b.remove(); $("dlg").focus(); }; return b; }
+// An open dialog covers the conversation, so the agent's words, writing and ending the call are repeated inside it.
+function callPanel() {
+  const p = document.createElement("div"); p.className = "incall";
+  p.innerHTML = '<p class="said" role="status"></p><form class="say"><input type="text" autocomplete="off" aria-label="הודעה לסוכן" placeholder="אפשר גם לכתוב לסוכן"><button type="submit" class="send">שליחה</button></form><button type="button" class="plain">סיום השיחה הקולית</button>';
+  p.querySelector(".said").textContent = $("log").querySelector("p:last-child:not(.me)")?.textContent ?? "";
+  p.querySelector("form").onsubmit = (e) => { e.preventDefault(); const i = p.querySelector("input"), t = i.value.trim(); i.value = ""; if (t) hearText(t); };
+  p.querySelector(".plain").onclick = () => { hangUp?.(); $("dlg").querySelector("h2").focus(); };
+  return p;
+}
 
 const TOOLS = {
   async update_wardrobe(args) {
@@ -195,55 +197,59 @@ const TOOLS = {
   },
   show_summary() { openSummary(); return { summary: facts(spec), size: $("sum").textContent }; },
   async confirm_summary() {
-    if (!$("yes")?.isConnected || !$("dlg").open) openSummary();
+    if ($("send") && $("dlg").open) return { next: "הסיכום כבר אושר. הלקוח ממלא פרטים בטופס שעל המסך" };
+    if (!$("yes") || !$("dlg").open) openSummary();
+    if (!answered) return { problems: ["הלקוח עוד לא אישר את הסיכום שעל המסך. הקריאו אותו, שאלו אם הכול נכון, וחכו לתשובה."] };
     const done = await $("yes").onclick();
     if (!done) return { problems: ["הסיכום השתנה. הציגו אותו שוב."] };
     if (done.error) return { problems: [done.error] };
     return { price: done.range ? `הערכה בלבד: ${done.range[0]} עד ${done.range[1]} שקלים. המחיר הסופי אחרי בדיקה ומדידה.` : "המחיר יגיע מהנגר אחרי שיבדוק את הארון.", next: "הלקוח ממלא פרטים בטופס שעל המסך" };
   },
-  request_callback({ reason }) { openCallback(reason); return { next: "הלקוח כותב מספר טלפון בטופס שעל המסך, והנגר יחזור אליו" }; },
+  request_callback({ reason, summary }) { openCallback(reason, summary); return { next: "הלקוח כותב מספר טלפון בטופס שעל המסך, והנגר יחזור אליו" }; },
 };
-function openCallback(reason) {
-  const box = $("dlg");
-  box.innerHTML = '<h2>הנגר יחזור אליכם</h2><form id="back"><label>טלפון<input id="backTel" type="tel" required minlength="8" maxlength="20" pattern="[+]?[0-9][0-9 \\-]{7,18}" title="ספרות, רווחים ומקפים" autocomplete="tel"></label><div class="acts"><button type="submit" class="go">בקשת שיחה</button><button type="button" class="plain" id="no">חזרה לתכנון</button></div></form>';
+function openCallback(reason, summary) {
+  const box = $("dlg"); summaryOf = null;
+  box.innerHTML = '<h2 tabindex="-1">הנגר יחזור אליכם</h2><form id="back"><label>טלפון<input id="backTel" type="tel" required minlength="8" maxlength="20" pattern="[+]?[0-9][0-9 \\-]{7,18}" title="ספרות, רווחים ומקפים" autocomplete="tel"></label><div class="acts"><button type="submit" class="go">בקשת שיחה</button><button type="button" class="plain" id="no">חזרה לתכנון</button></div></form>';
   if (!box.open) box.showModal();
   $("no").onclick = () => box.close();
   const form = $("back");
   form.onsubmit = (e) => { e.preventDefault(); attempt(form.querySelector(".go"), async () => {
     const code = await saveDraft(spec, request.code, remember);
-    await askForCall(code, { reason, phone: $("backTel").value });
+    await askForCall(code, { reason, phone: $("backTel").value, ...(summary && { summary: summary.slice(0, 1000) }) });
     if (form.isConnected) box.close();
     say("הבקשה נשמרה. הנגר יחזור אליכם בטלפון.");
   }); };
-  if (call) box.append(stopButton());
+  if (call) box.append(callPanel());
 }
 async function talk() {
+  const stop = new AbortController(); hangUp = () => stop.abort(new DOMException("", "AbortError"));
   showState("connecting");
   try {
     const code = await saveDraft(spec, request.code, remember);
+    stop.signal.throwIfAborted();
     call = await startCall({
-      open: async (sdp) => { const r = await openCall(code, sdp); conversation = r.conversation_id; return r; },
+      signal: stop.signal,
+      open: async (sdp) => { const r = await openCall(code, sdp); conversation = r.conversation_id; turn = 0; return r; },
       on: {
         state: showState,
         caption: (text) => { $("caption").textContent = text; $("caption").hidden = !text; },
-        slot: () => { const p = say("", true); p.hidden = true; return p; },
-        heard: (text, p) => { if (!text) return; const line = p ?? say("", true); line.textContent = text; line.hidden = false; keep("customer", text); },
-        said: (text) => { if (text) { say(text); keep("agent", text); } },
+        slot: () => { const p = say("", true); p.hidden = true; answered = true; return { p, at: ++turn }; },
+        heard: (text, slot) => { if (!text) return; const line = slot?.p ?? say("", true); line.textContent = text; line.hidden = false; keep("customer", text, slot?.at); },
+        said: (text) => { if (text) { say(text); keep("agent", text); document.querySelectorAll(".said").forEach((p) => { p.textContent = text; }); } },
         tool: (name, args) => TOOLS[name](args),
-        ended: (message) => { call = null; conversation = ""; showState(""); $("caption").hidden = true; if (message) say(message); closeCall(code).catch((e) => console.error("Hangup not confirmed:", e.code)); },
+        ended: (message) => { call = null; hangUp = null; document.querySelector(".incall")?.remove(); showState(""); $("caption").hidden = true; if (message) say(message); closeCall(code).catch((e) => console.error("Hangup not confirmed:", e.code)); },
       },
     });
     showState("listening"); call.tell(stateText());
     if ($("log").querySelector(".me")) call.tell("הלקוח כבר התחיל לתכנן. בלי הצגה עצמית, רק השאלה הבאה."); else $("log").replaceChildren(); // the agent says its own hello
     call.greet();
   } catch (e) {
-    showState("");
-    $("callState").textContent = { NotAllowedError: "אין גישה למיקרופון. אפשר להמשיך בכתב.", NotFoundError: "לא נמצא מיקרופון. אפשר להמשיך בכתב." }[e.name] ?? e.message;
+    hangUp = null; showState("");
+    if (e.name !== "AbortError") $("callState").textContent = { NotAllowedError: "אין גישה למיקרופון. אפשר להמשיך בכתב.", NotFoundError: "לא נמצא מיקרופון. אפשר להמשיך בכתב." }[e.name] ?? e.message;
   }
 }
 $("talk").onclick = () => {
-  if (call) return call.stop();
-  if ($("talk").getAttribute("aria-pressed") === "true") return; // still connecting
+  if (hangUp) return hangUp(); // also while connecting
   if (noticed) return talk();
   const box = $("dlg");
   box.innerHTML = '<h2 id="noticeTitle" tabindex="-1">לפני שמדברים</h2><div id="notice"><p>תדברו עם סוכן AI, לא עם אדם.</p><p>הקול עובר ל-OpenAI, שעשויה לשמור נתונים עד 30 יום כדי למנוע שימוש לרעה.</p><p>אצלנו השיחה נשמרת כטקסט בלבד, בלי הקלטה, ונמחקת 90 יום אחרי סגירת הבקשה.</p></div><div class="acts"><button type="button" class="go" id="agree">מתחילים לדבר</button><button type="button" class="plain" id="no">ממשיכים בכתב</button></div>';
@@ -251,15 +257,15 @@ $("talk").onclick = () => {
   $("no").onclick = () => { box.close(); $("planText").focus(); };
   $("agree").onclick = () => { noticed = true; box.close(); talk(); };
 };
-addEventListener("pagehide", () => call?.stop());
+addEventListener("pagehide", () => hangUp?.());
 // ---- summary, then the backend checks and saves, then the customer sends
-const TAG = '<p class="warn">המחירים באבטיפוס סינתטיים, ואסור להציג אותם ללקוח אמיתי.</p>';
-const count = (n, one, many) => (n === 0 ? "" : n === 1 ? `, ${one}` : `, ${n} ${many}`);
-const facts = (s) => `${s.type === "sliding" ? "הזזה" : "פתיחה"}, ${s.doors} דלתות${s.mirror ? ", אחת מראה" : ""}. חזית ${s.front}, גוף ${s.body}. ${s.sections.map((q, i) => `תא ${i + 1}: ${Math.round(q.width)} ס״מ${count(q.drawers, "מגירה אחת", "מגירות")}${count(q.shelves, "מדף אחד", "מדפים")}${q.rails ? ", מוט תלייה" : ""}`).join(". ")}.`;
+let summaryOf = null, answered = false, typed = {}; // typed: a new summary must not lose the contact details
+$("dlg").addEventListener("close", () => { summaryOf = null; });
 function openSummary() {
-  const s = spec, box = $("dlg");
-  box.innerHTML = `<h2>הכול נכון?</h2><div class="two"><div>${drawing(s)}</div><div><p>${facts(s)}</p><div id="after"><div class="acts"><button class="go" id="yes">המידות נכונות</button><button class="plain" id="no">חזרה לתיקון</button></div></div></div></div>`;
+  const s = spec, box = $("dlg"); summaryOf = s; answered = false;
+  box.innerHTML = `<h2 tabindex="-1">הכול נכון?</h2><div class="two"><div>${drawing(s)}</div><div><p>${facts(s)}</p><div id="after"><div class="acts"><button class="go" id="yes">המידות נכונות</button><button class="plain" id="no">חזרה לתיקון</button></div></div></div></div>`;
   if (!box.open) box.showModal();
+  box.querySelector("h2").focus();
   $("no").onclick = () => box.close();
   $("yes").onclick = () => attempt($("yes"), async () => {
     const after = $("after"), code = await saveDraft(s, request.code, remember), range = await priceRange(code);
@@ -267,49 +273,20 @@ function openSummary() {
     after.innerHTML = `${range ? `<p class="total" tabindex="-1">${range[0].toLocaleString("he-IL")} עד ${nis(range[1])}</p><p>הערכה בלבד. המחיר הסופי ייקבע אחרי בדיקה ומדידה.</p>` : '<p class="total" tabindex="-1">המחיר יגיע מהנגר</p><p>הנגר יבדוק את הארון ויחזור אליכם עם הצעה.</p>'}<form id="send"><label>שם<input id="who" required pattern=".*\\S.*" title="שם" maxlength="40" autocomplete="name"></label><label>טלפון<input id="tel" type="tel" required minlength="8" maxlength="20" pattern="[+]?[0-9][0-9 \\-]{7,18}" title="ספרות, רווחים ומקפים" autocomplete="tel"></label><label>עיר<input id="city" required pattern=".*\\S.*" title="שם העיר" maxlength="60" autocomplete="address-level2"></label><label>קומה<input id="floor" type="number" required min="-5" max="100"></label><label class="check"><input id="lift" type="checkbox"> יש מעלית בבניין</label><label>הערות, לא חובה<input id="notes" maxlength="1000"></label><div class="acts"><button type="submit" class="go">שליחה לנגר</button></div></form>`;
     after.querySelector(".total").focus();
     const form = $("send");
+    for (const i of form.querySelectorAll("input")) if (i.id in typed) i[i.type === "checkbox" ? "checked" : "value"] = typed[i.id];
+    form.oninput = ({ target: t }) => { typed = { ...typed, [t.id]: t.type === "checkbox" ? t.checked : t.value }; };
     form.onsubmit = (e) => { e.preventDefault(); attempt(form.querySelector(".go"), async () => {
       await submitRequest(code, { contact_name: $("who").value, phone: $("tel").value, city: $("city").value, floor: +$("floor").value, has_elevator: $("lift").checked, customer_notes: $("notes").value });
-      call?.stop(); request.code = "";
+      hangUp?.(); request.code = ""; summaryOf = null; typed = {};
       if (!form.isConnected) return say("הבקשה הקודמת נשלחה לנגר.");
-      box.innerHTML = '<h2 id="sent" tabindex="-1">הבקשה נשלחה לנגר</h2><p>הנגר יבדוק את הארון ויחזור אליכם בטלפון.</p><div class="acts"><button type="button" class="go" id="shut">סגירה</button></div>';
-      $("sent").focus(); $("shut").onclick = () => box.close();
+      box.innerHTML = '<h2 id="sent" tabindex="-1">הבקשה נשלחה לנגר</h2><p>הנגר יבדוק את הארון ויחזור אליכם בטלפון.</p><p>זה הקישור האישי שלכם. בו תראו את ההצעה כשתהיה מוכנה:</p><p><a id="mine"></a></p><div class="acts"><button type="button" class="plain" id="copy">העתקת הקישור</button><button type="button" class="go" id="shut">סגירה</button></div>';
+      $("mine").href = $("mine").textContent = personalLink(code); $("sent").focus();
+      $("copy").onclick = async () => { try { await navigator.clipboard.writeText(personalLink(code)); $("copy").textContent = "הקישור הועתק"; } catch { $("copy").textContent = "אפשר לסמן ולהעתיק את הקישור"; } }; $("shut").onclick = () => box.close();
     }); };
     return { range };
   });
-  if (call) box.append(stopButton());
+  if (call) box.append(callPanel());
 }
 $("finish").onclick = openSummary;
-// Runs a call to the backend: no double clicks, and a failure is shown next to the button so it can be tried again.
-async function attempt(button, work) {
-  const acts = button.closest(".acts"), note = acts.nextElementSibling ?? acts.insertAdjacentElement("afterend", Object.assign(document.createElement("p"), { className: "fail" }));
-  note.setAttribute("role", "status"); note.textContent = "שומרים…"; button.disabled = true;
-  try { return await work(); }
-  catch (e) { note.textContent = e.message; button.disabled = false; button.focus(); return { error: e.message }; }
-}
-
-// ---- workshop board
-const STAGES = ["ממתין לנגר", "הצעה נשלחה", "אושר ונמדד", "בייצור", "מוכן להתקנה"], NEXT = ["אישור ושליחת הצעה", "הלקוח אישר והמידות אומתו", "להתחיל ייצור", "הארון מוכן", ""];
-const seed = () => [["SYN-01", {}, 0, 3], ["SYN-02", { width: 270, height: 250, doors: 3, front: "אלון" }, 0, 26], ["SYN-07", { width: 160, height: 220, mirror: false, front: "לבן" }, 0, 5], ["SYN-05", { width: 320, height: 260, depth: 65, doors: 4, front: "כחול", mirror: false }, 1, 30], ["SYN-04", { type: "hinged", width: 180, height: 275, doors: 4, mirror: false, front: "אלון" }, 1, 52], ["SYN-08", { type: "hinged", width: 240, doors: 6, front: "אגוז" }, 2, 96], ["SYN-10", { width: 220, height: 260, depth: 65 }, 3, 200]]
-  .map(([id, part, stage, h]) => ({ id, name: "לקוח לדוגמה " + id.slice(-2), tel: "", spec: change(START, part, catalog).spec, stage, at: Date.now() - h * 36e5 }));
-let list = store.get("cards", null);
-if (list?.some((c) => c.tel)) { list = list.filter((c) => !c.tel); store.set("cards", list); } // an older version kept contact details here
-const cards = () => (list ??= seed()), save = (c) => { list = c; store.set("cards", c); };
-const ago = (t) => { const h = Math.round((Date.now() - t) / 36e5); return h < 1 ? "עכשיו" : h === 1 ? "לפני שעה" : h < 24 ? `לפני ${h} שעות` : h < 48 ? "אתמול" : `לפני ${Math.round(h / 24)} ימים`; };
-const totalOf = (lines) => Math.round(lines.reduce((a, [, v]) => a + v, 0) * (1 + catalog.markupRate) * (1 + catalog.vatRate));
-const linesOf = (c) => c.lines ?? price(c.spec, catalog).lines;
-function paintBoard() {
-  $("board").innerHTML = STAGES.map((s, i) => { const mine = cards().filter((c) => c.stage === i).sort((a, b) => a.at - b.at);
-    return `<section class="col"><h2>${s}<span>${mine.length}</span></h2>${mine.map((c) => `<button type="button" class="card" data-id="${esc(c.id)}">${drawing(c.spec, false)}<b>${esc(c.name)}</b><span>${c.spec.type === "sliding" ? "הזזה" : "פתיחה"} ${c.spec.width} × ${c.spec.height}</span><span class="${i === 0 && Date.now() - c.at > 864e5 ? "late" : ""}">${ago(c.at)}</span></button>`).join("")}</section>`; }).join("");
-}
-$("board").onclick = (e) => {
-  const id = e.target.closest(".card")?.dataset.id, c = cards().find((x) => x.id === id); if (!c) return;
-  const box = $("dlg"), base = price(c.spec, catalog).lines; let lines = linesOf(c);
-  box.innerHTML = `<h2>${esc(c.name)}</h2><div class="two"><div>${drawing(c.spec)}<p>${facts(c.spec)}</p>${c.tel ? `<p>טלפון: <bdi>${esc(c.tel)}</bdi></p>` : ""}</div><div><div class="lines">${lines.map(([n, v], i) => `<label>${n}<input type="number" min="0" id="l${i}" data-i="${i}" value="${v}" title="חושב: ${base[i][1]}" ${c.stage ? "disabled" : ""}></label>`).join("")}</div><p class="total" id="tot">${nis(totalOf(lines))}</p><p class="note">כולל רווח ${catalog.markupRate * 100}% ומע״מ ${catalog.vatRate * 100}%. ${c.stage ? "ההצעה נשלחה, ולכן המחיר נעול." : "אפשר לתקן כל שורה."}</p>${TAG}</div></div><div class="acts">${NEXT[c.stage] ? `<button class="go" id="fwd">${NEXT[c.stage]}</button>` : ""}<button class="plain" id="shut">סגירה</button></div>`;
-  box.showModal();
-  box.querySelector(".lines").oninput = (ev) => { lines = lines.map((l, i) => (i === +ev.target.dataset.i ? [l[0], Math.max(0, +ev.target.value || 0)] : l)); $("tot").textContent = nis(totalOf(lines)); };
-  $("shut").onclick = () => box.close();
-  if ($("fwd")) $("fwd").onclick = () => { save(cards().map((x) => (x.id === id ? { ...x, lines, stage: x.stage + 1 } : x))); box.close(); paintBoard(); };
-};
-
 addEventListener("hashchange", route); route();
 import("./home.js").then((m) => m.startHome($("stage"), $("scroller"), still)).catch((e) => console.error("3D scene failed:", e));

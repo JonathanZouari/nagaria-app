@@ -141,7 +141,7 @@ def board() -> dict:
 
 @router.get("/requests/{request_id}")
 def details(request_id: UUID, found: Found) -> dict:
-    quotes = _rows("quotes", request_id, "*,quote_lines(*)")
+    quotes = _rows("quotes", request_id, "*,expired,quote_lines(*)")
     versions = _rows("design_versions", request_id)
     request = {k: v for k, v in found.items() if k not in ("draft_design", "link_version")}
     for quote in quotes:
@@ -154,7 +154,7 @@ def details(request_id: UUID, found: Found) -> dict:
         "quotes": quotes,
         "measurements": _rows("measurements", request_id),
         "conversations": _rows(
-            "conversations", request_id, "id,created_at,messages(role,text,created_at)"
+            "conversations", request_id, "id,created_at,summary,messages(role,text,position)"
         ),
         "events": _rows("request_events", request_id),
     }
