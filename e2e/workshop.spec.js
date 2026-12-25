@@ -54,6 +54,10 @@ test("from planning to an installed wardrobe", async ({ page, context }) => {
   await expect(dlg.locator("#f-height")).toBeFocused();
   await expect(dlg.locator("#rDraw svg")).toHaveAttribute("aria-label", /רוחב 240/);
   await accessible(page);
+  await dlg.locator("#f-depth").fill("900"); // Enter does not save the rest behind a refused value
+  await dlg.locator("#f-depth").press("Enter");
+  await expect(dlg.locator("#rFix [role=status]")).toContainText("ס״מ");
+  await expect(dlg.locator("#rFix")).toBeVisible();
   await dlg.locator("#f-height").fill("235"); // and straight to the button, without leaving the field
   await dlg.getByRole("button", { name: "שמירת התיקון" }).click();
   await expect(dlg.locator("#rFix")).toBeHidden();

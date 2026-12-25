@@ -53,7 +53,8 @@ $("wBody").addEventListener("click", async (e) => {
 $("dlg").addEventListener("close", async () => {
   if ($("workshop").hidden || $("wBoard").getAttribute("aria-pressed") !== "true") return;
   await showWorkshop();
-  const card = opened && $("wBody").querySelector(`[data-id="${opened}"]`); opened = null;
+  if (!opened) return;
+  const card = $("wBody").querySelector(`[data-id="${opened}"]`); opened = null;
   card?.focus(); if (document.activeElement !== card) $("wBoard").focus();
 });
 $("wBoard").onclick = () => showWorkshop();
