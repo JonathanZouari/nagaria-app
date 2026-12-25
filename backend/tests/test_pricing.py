@@ -55,6 +55,7 @@ SETTINGS = Settings(
             name.replace("doorWidth", "door_width"): [low * 10, high * 10]
             for name, (low, high) in limits.items()
         }
+        | {"section_width": [250, 1200]}
         for kind, limits in OLD["limitsCm"].items()
     },
 )
@@ -204,6 +205,50 @@ def test_items_must_exist_and_fit(changes, field):
     assert [p.field for p in problems(item_, CATALOG, SETTINGS)] == [field]
     with pytest.raises(ValueError):
         price(item_, CATALOG, SETTINGS)
+
+
+def test_shelves_are_measured_by_their_own_section():
+    sections = [{"width_mm": 1049, "shelves": 1}, {"width_mm": 900, "shelves": 4}]
+    uneven = wardrobe(REQUESTS[0]["finalSpec"], sections=sections)
+    # Uprights 3 x 1.44, top and bottom 2 x 1.2, shelves 0.6294 + 4 x 0.54 = 9.5094 sqm; +12%, x 95.
+    assert total_of(price(uneven, CATALOG, SETTINGS), "body") == Decimal("1011.80")
+
+
+def test_half_an_agora_rounds_up():
+    settings = SETTINGS.model_copy(
+        update={"base_hours": Decimal("0.5"), "hourly_rate": Decimal("100.01")}
+        | {"hours_per_front_sqm": Decimal(0), "hours_per_drawer": Decimal(0)}
+    )
+    assert total_of(price(FIRST, CATALOG, settings), "labor") == Decimal("50.01")
+
+
+def test_a_section_too_narrow_or_too_wide_is_refused():
+    narrow = wardrobe(REQUESTS[0]["finalSpec"], sections=[{"width_mm": 1}, {"width_mm": 1948}])
+    found = problems(narrow, CATALOG, SETTINGS)
+    assert [p.field for p in found] == ["sections.0.width_mm", "sections.1.width_mm"]
+
+
+def test_unused_hardware_does_not_block_a_price():
+    catalog = {k: v for k, v in CATALOG.items() if not k.startswith(("drawer", "rail"))}
+    plain = wardrobe(REQUESTS[0]["finalSpec"] | {"drawers": 0, "rails": 0})
+    assert problems(plain, catalog, SETTINGS) == []
+    assert price(plain, catalog, SETTINGS).total > 0
+
+
+@pytest.mark.parametrize("field", ["markup_rate", "waste_rate", "vat_rate"])
+def test_five_percent_cannot_be_entered_as_five(field):
+    with pytest.raises(ValidationError):
+        Settings.model_validate(SETTINGS.model_dump() | {field: "5"})
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"unit": "unit"}, {"price": "0"}, {"category": "hardware", "hardware_kind": "rail"}],
+    ids=["board sold by unit", "free board", "hardware sold by area"],
+)
+def test_catalog_items_that_would_break_a_price_are_refused(changes):
+    with pytest.raises(ValidationError):
+        CatalogItem.model_validate(CATALOG["back"].model_dump() | changes)
 
 
 def test_a_retired_item_cannot_be_chosen():

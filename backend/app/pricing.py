@@ -71,7 +71,7 @@ def _lines(w: Wardrobe, catalog: dict[str, CatalogItem], settings: Settings) -> 
         + settings.hours_per_front_sqm * front
         + settings.hours_per_drawer * drawers
     )
-    lines = [
+    return [
         of_item(
             w.body.item_id,
             ((len(w.sections) + 1) * upright + 2 * flat + shelves) * waste,
@@ -82,8 +82,8 @@ def _lines(w: Wardrobe, catalog: dict[str, CatalogItem], settings: Settings) -> 
             for item_id, doors in Counter(f.item_id for f in w.fronts).items()
         ),
         of_item(w.hardware.door, w.door_count),
-        of_item(w.hardware.drawer, drawers),
-        of_item(w.hardware.rail, rails),
+        *([of_item(w.hardware.drawer, drawers)] if drawers else []),
+        *([of_item(w.hardware.rail, rails)] if rails else []),
         Line(
             kind="labor",
             description="עבודה",
@@ -101,7 +101,6 @@ def _lines(w: Wardrobe, catalog: dict[str, CatalogItem], settings: Settings) -> 
             amount=settings.delivery_and_install,
         ),
     ]
-    return [line for line in lines if line.quantity]
 
 
 def price(

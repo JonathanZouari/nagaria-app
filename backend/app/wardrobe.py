@@ -7,7 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Mm = Annotated[int, Field(gt=0, le=10_000)]
 Money = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2)]
-Rate = Annotated[Decimal, Field(ge=0, le=10)]
+Hours = Annotated[Decimal, Field(ge=0, le=100)]
+Percent = Annotated[Decimal, Field(ge=0, le=1)]  # 0.3 is 30%
 WardrobeType = Literal["sliding", "hinged"]
 
 
@@ -26,10 +27,16 @@ class CatalogItem(Frozen):
     category: Literal["body", "back", "front", "hardware"]
     name: str
     unit: Literal["sqm", "unit"]
-    price: Money
+    price: Annotated[Money, Field(gt=0)]
     thickness_mm: Mm | None = None
     hardware_kind: Literal["sliding_door", "hinged_door", "drawer", "rail"] | None = None
     active: bool = True
+
+    @model_validator(mode="after")
+    def unit_must_match_category(self) -> Self:
+        if self.unit != ("unit" if self.category == "hardware" else "sqm"):
+            raise ValueError("boards are priced per sqm and hardware per unit")
+        return self
 
 
 class Limits(Frozen):
@@ -37,16 +44,17 @@ class Limits(Frozen):
     height: tuple[Mm, Mm]
     depth: tuple[Mm, Mm]
     door_width: tuple[Mm, Mm]
+    section_width: tuple[Mm, Mm]
 
 
 class Settings(Frozen):
     hourly_rate: Money
-    base_hours: Rate
-    hours_per_front_sqm: Rate
-    hours_per_drawer: Rate
-    markup_rate: Rate
-    waste_rate: Rate
-    vat_rate: Rate
+    base_hours: Hours
+    hours_per_front_sqm: Hours
+    hours_per_drawer: Hours
+    markup_rate: Percent
+    waste_rate: Percent
+    vat_rate: Percent
     range_rate: Annotated[Decimal, Field(ge=0, lt=1)]
     delivery_and_install: Money
     limits_mm: dict[WardrobeType, Limits]
@@ -110,6 +118,10 @@ def _size_problems(w: Wardrobe, settings: Settings) -> list[Problem]:
         ("height_mm", "הגובה", w.height_mm, limits.height),
         ("depth_mm", "העומק", w.depth_mm, limits.depth),
         ("door_count", "רוחב כל דלת", w.width_mm / w.door_count, limits.door_width),
+        *(
+            (f"sections.{i}.width_mm", f"רוחב תא {i + 1}", s.width_mm, limits.section_width)
+            for i, s in enumerate(w.sections)
+        ),
     ]
     return [
         Problem(
@@ -128,9 +140,11 @@ def _item_problems(w: Wardrobe, catalog: dict[str, CatalogItem]) -> list[Problem
         ("back", w.back.item_id, "back", None),
         *((f"fronts.{i}", front.item_id, "front", None) for i, front in enumerate(w.fronts)),
         ("hardware.door", w.hardware.door, "hardware", f"{w.type}_door"),
-        ("hardware.drawer", w.hardware.drawer, "hardware", "drawer"),
-        ("hardware.rail", w.hardware.rail, "hardware", "rail"),
     ]
+    if any(s.drawers for s in w.sections):
+        chosen.append(("hardware.drawer", w.hardware.drawer, "hardware", "drawer"))
+    if any(s.rails for s in w.sections):
+        chosen.append(("hardware.rail", w.hardware.rail, "hardware", "rail"))
 
     def fits(field: str, item_id: str, category: str, kind: str | None) -> bool:
         item = catalog.get(item_id)
