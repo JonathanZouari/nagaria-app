@@ -6,6 +6,7 @@ import { CALL, LOST, STATUS, whatsapp } from "./workshop.js";
 
 const NEXT = { measured: ["ready_for_production", "מוכן לייצור"], ready_for_production: ["in_production", "הייצור התחיל"], in_production: ["ready_to_install", "מוכן להתקנה"], ready_to_install: ["installed", "הארון הותקן"] };
 const EVENTS = { submitted: "הלקוח שלח את הארון", needs_call: "הלקוח ביקש שיחה", called_back: "השיחה טופלה", question: "נשלחה שאלה ללקוח", question_answered: "התקבלה תשובה", quote_sent: "ההצעה נשלחה", approved: "הלקוח אישר", change_requested: "הלקוח ביקש שינוי", carpenter_edit: "הארון תוקן", measurement: "הארון נמדד", status: "הסטטוס השתנה", new_link: "נוצר קישור חדש", personal_data_deleted: "הפרטים האישיים נמחקו" };
+const SAVE_FIRST = "קודם שומרים את השינויים במחיר.";
 const KINDS = { body: "גוף", back: "גב", front: "חזית", hardware: "פרזול" };
 const CORRECT = ["waiting_carpenter", "quote_sent", "approved", "measured"], CAN_LOSE = ["draft", ...CORRECT, "ready_for_production"];
 
@@ -28,7 +29,7 @@ export async function showRequest(id, shop) {
   const correct = (button, part) => act(button, () => call("POST", `${path}/versions`, { body: { ...seen, change: part } }));
 
   if ($("rFix")) fixForm({ spec, catalog, shop, save: (button, part) => {
-    const stop = $("rQuote")?.dataset.dirty ? "קודם שומרים את השינויים במחיר, ואז מתקנים את הארון." : Object.keys(part).length ? "" : "לא שיניתם דבר בארון.";
+    const stop = $("rQuote")?.dataset.dirty ? SAVE_FIRST : Object.keys(part).length ? "" : "לא שיניתם דבר בארון.";
     return stop ? stop : void correct(button, part);
   } });
   const paintPrice = async () => {
@@ -63,7 +64,7 @@ function stepHtml(r) {
 }
 
 function fixForm({ spec, catalog, shop, save }) {
-  let s = spec; const form = $("rFix"), num = (id, name, max) => `<label>${name}<input id="${id}" type="number" step="any" min="0" ${max ? `max="${max}"` : ""} required></label>`;
+  let s = spec, refused = ""; const form = $("rFix"), num = (id, name, max) => `<label>${name}<input id="${id}" type="number" step="any" min="0" ${max ? `max="${max}"` : ""} required></label>`;
   form.innerHTML = `<div class="fields">${num("f-width", "רוחב")}${num("f-height", "גובה")}${num("f-depth", "עומק")}${num("f-doors", "דלתות")}</div>
     <table class="plainTable"><thead><tr><th scope="col">תא, מימין</th><th scope="col">רוחב</th><th scope="col">מדפים</th><th scope="col">מגירות</th><th scope="col">מוט</th></tr></thead><tbody></tbody></table>
     <div class="acts"><button type="submit" class="go">שמירת התיקון וחישוב המחיר</button></div><p role="status"></p>`;
@@ -73,7 +74,7 @@ function fixForm({ spec, catalog, shop, save }) {
     if (rows.children.length !== s.sections.length) rows.innerHTML = s.sections.map((_, i) => row(i)).join("");
     for (const k of ["width", "height", "depth", "doors"]) $(`f-${k}`).value = s[k];
     s.sections.forEach((q, i) => { for (const k of ["width", "shelves", "drawers"]) $(`f-${k}-${i}`).value = q[k]; $(`f-rails-${i}`).checked = !!q.rails; });
-    state.textContent = problem; $("rDraw").innerHTML = drawing(s); $("rFacts").innerHTML = facts(s);
+    refused = problem; state.textContent = problem; $("rDraw").innerHTML = drawing(s); $("rFacts").innerHTML = facts(s);
   };
   form.onchange = ({ target: t }) => {
     const [, key, i] = t.id.split("-"), v = +t.value;
@@ -85,9 +86,9 @@ function fixForm({ spec, catalog, shop, save }) {
   // The field keeps the focus until the click is done. Otherwise leaving it moves the button away from the pointer.
   button.onmousedown = (e) => e.preventDefault();
   form.onsubmit = (e) => {
-    e.preventDefault(); state.textContent = "";
+    e.preventDefault();
     if (form.contains(document.activeElement)) { document.activeElement.blur(); button.focus(); }
-    if (state.textContent) return; // the last value was refused
+    if (refused) { state.textContent = refused; refused = ""; return; } // seen once, and the next click saves the rest
     // Only what changed: the rest keeps its own materials, even ones no longer in the price list.
     const before = toWardrobe(spec, shop.config), after = toWardrobe(s, shop.config);
     state.textContent = save(button, Object.fromEntries(["width_mm", "height_mm", "depth_mm", "door_count", "sections"].filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k])).map((k) => [k, after[k]]))) ?? state.textContent;
@@ -108,13 +109,13 @@ function priceHtml(q, editable, before) {
     <div id="extras">${custom.map((l) => extraHtml(l.description, +l.amount, off)).join("")}</div>${editable ? '<button type="button" class="plain" id="addLine">הוספת שורה</button>' : ""}
     <div class="fields"><label>הנחה<input id="discount" type="number" min="0" step="0.01" value="${q.discount_value ? +q.discount_value : ""}" ${off}></label><label>סוג ההנחה<select id="discountType" ${off}><option value="percent">אחוזים</option><option value="amount" ${q.discount_type === "amount" ? "selected" : ""}>שקלים</option></select></label></div>
     <p class="note">העלות כוללת רווח של ${+(q.markup_rate * 100).toFixed(2)}% ומע״מ של ${+(q.vat_rate * 100).toFixed(2)}%.</p><p class="total">${nis(+q.total)}</p>
-    ${editable ? '<div class="acts"><button type="submit" class="plain" id="rSave">חישוב ושמירה</button><button type="button" class="go" id="rSend">שליחת ההצעה</button></div>' : `<p class="note">${q.status === "sent" ? (q.expired ? "תוקף ההצעה נגמר." : `נשלחה, בתוקף עד ${day(q.valid_until)}.`) : ""} המחיר נעול.</p>`}</form>`;
+    ${editable ? '<div class="acts"><button type="submit" class="plain" id="rSave">חישוב ושמירה</button><button type="button" class="go" id="rSend">שליחת ההצעה</button></div><p role="status"></p>' : `<p class="note">${q.status === "sent" ? (q.expired ? "תוקף ההצעה נגמר." : `נשלחה, בתוקף עד ${day(q.valid_until)}.`) : ""} המחיר נעול.</p>`}</form>`;
 }
 const extraHtml = (text = "", amount = "", off = "") => `<div class="extra"><label>תיאור<input class="exText" required maxlength="100" value="${esc(text)}" ${off}></label><label>סכום, ₪<input class="exSum" type="number" min="0" step="0.01" required value="${amount}" ${off}></label>${off ? "" : '<button type="button" class="plain">הסרה</button>'}</div>`;
 
 function priceForm({ quote, act, correct, saved }) {
   const form = $("rQuote"), path = `/workshop/quotes/${quote.id}`;
-  if ($("rAgain")) $("rAgain").onclick = () => correct($("rAgain"), {});
+  if ($("rAgain")) $("rAgain").onclick = () => { if (form.dataset.dirty) $("rSave").closest(".acts").nextElementSibling.textContent = SAVE_FIRST; else correct($("rAgain"), {}); };
   const touched = () => { form.dataset.dirty = 1; $("rSend").disabled = true; form.querySelector(".total").textContent = "צריך לחשב מחדש"; };
   form.addEventListener("input", touched);
   $("addLine").onclick = () => { $("extras").insertAdjacentHTML("beforeend", extraHtml()); touched(); $("extras").lastElementChild.querySelector("input").focus(); };
