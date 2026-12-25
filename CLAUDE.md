@@ -11,11 +11,12 @@ Specs are in `docs/` (Hebrew). Read the relevant one before changing behaviour: 
 - Ask before adding any library, skill, framework or paid service. Check its licence first.
 
 ## Commands
-- Prototype (in `frontend/`; the backend will live in `backend/`): `python -m http.server -d frontend` · test: `node --test frontend/model.test.mjs`
-- Planned; confirm each when its code exists, then remove this note:
-  - Install: `uv sync`, `npm ci` · Run: `supabase start`, `uv run fastapi dev`
-  - Test: `uv run pytest`, `npx playwright test` · Lint: `uv run ruff check`, `npx eslint .`
-  - Deploy: no manual command. Railway deploys after an approved merge.
+- Install: `npm ci`, `npx playwright install chromium`, `uv sync` (in `backend/`)
+- Run the whole site as deployed: `docker compose up --build --wait` → http://localhost:8080
+- Lint: `npm run lint` · in `backend/`: `uv run ruff check . && uv run ruff format --check .`
+- Test: `npm test`, `npm run e2e` (site must be running) · in `backend/`: `uv run pytest`
+- Database (planned, no tables yet): `supabase start`
+- Deploy: no manual command. Railway deploys after an approved merge.
 
 ## Rules
 - Prices and limits are computed only in the backend, never by the AI model or the browser.
