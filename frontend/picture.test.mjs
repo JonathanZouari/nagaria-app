@@ -40,9 +40,9 @@ test("an iPhone shares the file and does not download it", async (t) => {
   assert.deepEqual([shared, names], [["a.jpg"], []]);
 });
 
-test("closing the share menu saves nothing", async (t) => {
+test("closing the share menu, or a second tap while it opens, saves nothing", async (t) => {
   const names = catchDownloads(t);
-  assert.equal(await savePicture(blob, "a.jpg", iphone(failWith("AbortError"))), "");
+  for (const name of ["AbortError", "InvalidStateError"]) assert.equal(await savePicture(blob, "a.jpg", iphone(failWith(name))), "");
   assert.deepEqual(names, []);
 });
 

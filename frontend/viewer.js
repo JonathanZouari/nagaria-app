@@ -5,9 +5,10 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { parts } from "./model.js";
 
-const texLoader = new THREE.TextureLoader();
+const texLoader = new THREE.TextureLoader(), loads = [];
 const tex = Object.fromEntries(["walnut", "oak"].map((n) => {
-  const t = texLoader.load(`${n}.jpg`, () => dirtyAll());
+  let loaded; loads.push(new Promise((done) => { loaded = done; }));
+  const t = texLoader.load(`${n}.jpg`, () => { dirtyAll(); loaded(); }, undefined, loaded);
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = 8;
   return [n, t];
 }));
@@ -91,17 +92,22 @@ export class View {
     m.traverse((o) => { if (o.isMesh && o.material.metalness === 1 && o.material.roughness < 0.1) { o.material.envMap = this.scene.environment; o.material.envMapIntensity = 2.2; } });
     this.dirty = true;
   }
-  // Draws the model from the current angle at w x h and returns a 2D copy; the screen view is restored after.
+  ready = Promise.all(loads); // the wood is black until its picture arrives
+  // Draws the closed wardrobe from the current angle at w x h and returns a 2D copy; the screen view is restored after.
   snapshot(w, h) {
-    const cam = this.camera, ratio = this.renderer.getPixelRatio(), pos = cam.position.clone(), sun = this.sun.position.clone();
-    const f = this.fit(new THREE.Box3().setFromObject(this.model), pos.clone().sub(this.controls.target), w / h, 1.15);
+    const cam = this.camera, ratio = this.renderer.getPixelRatio(), pos = cam.position.clone(), turn = cam.quaternion.clone(), sun = this.sun.position.clone();
+    const dir = pos.clone().sub(this.controls.target), hidden = this.model.children.filter((g) => /^door/.test(g.name) && !g.visible);
+    if (dir.lengthSq() < 0.01) dir.set(0.62, 0.22, 1); // the 3D view was never on the screen
+    const f = this.fit(new THREE.Box3().setFromObject(this.model), dir, w / h, 1.15);
     this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false);
-    cam.aspect = w / h; cam.updateProjectionMatrix(); cam.position.copy(f.center).addScaledVector(f.dir, f.dist);
+    cam.aspect = w / h; cam.updateProjectionMatrix(); cam.position.copy(f.center).addScaledVector(f.dir, f.dist); cam.lookAt(f.center);
+    hidden.forEach((g) => { g.visible = true; });
     this.sun.position.set(0, 7, 2.4); // higher sun, no side angle: the shadow stays inside the picture
     this.renderer.render(this.scene, cam);
     const copy = Object.assign(document.createElement("canvas"), { width: w, height: h });
     copy.getContext("2d").drawImage(this.renderer.domElement, 0, 0); // same task as render, or the canvas is already empty
-    cam.position.copy(pos); this.sun.position.copy(sun);
+    hidden.forEach((g) => { g.visible = false; });
+    cam.position.copy(pos); cam.quaternion.copy(turn); this.sun.position.copy(sun);
     this.renderer.setPixelRatio(ratio); this.resize(); this.dirty = true;
     return copy;
   }

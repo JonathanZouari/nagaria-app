@@ -204,7 +204,7 @@ async function showPlan() {
   if (!greeted) say(`שלום, אני סוכן AI של הנגרייה. ${known.size ? "אפשר להמשיך מהמקום שעצרנו." : ""} ${nextQuestion()}`.replace(/ +/g, " "));
   greeted = true; paintControls(); paintView();
   if (view) return;
-  try { lib ??= await import("./viewer.js"); view = new lib.View($("planGl"), { orbit: true }); view.onResize = frame; paintView(); }
+  try { lib ??= await import("./viewer.js"); view = new lib.View($("planGl"), { orbit: true }); view.onResize = frame; paintView(); if ($("shotRow")) $("shotRow").hidden = false; }
   catch (e) { console.error("3D view failed:", e); show2d(true); }
 }
 const show2d = (on) => { $("sheet").hidden = !on; $("planGl").hidden = on; ["open", "turnL", "turnR"].forEach((id) => { $(id).hidden = on; }); $("v2d").setAttribute("aria-pressed", on); $("v3d").setAttribute("aria-pressed", !on); };
@@ -255,7 +255,7 @@ function callPanel() {
   p.innerHTML = '<p class="said" role="status"></p><form class="say"><input type="text" autocomplete="off" aria-label="הודעה לסוכן" placeholder="אפשר גם לכתוב לסוכן"><button type="submit" class="send">שליחה</button></form><button type="button" class="plain">סיום השיחה הקולית</button>';
   p.querySelector(".said").textContent = $("log").querySelector("p:last-child:not(.me)")?.textContent ?? "";
   p.querySelector("form").onsubmit = (e) => { e.preventDefault(); const i = p.querySelector("input"), t = i.value.trim(); i.value = ""; if (t) hearText(t); };
-  p.querySelector(".plain").onclick = () => { hangUp?.(); $("dlg").querySelector("h2").focus(); };
+  p.querySelector(".plain").onclick = () => { const box = p.closest("dialog"); hangUp?.(); box.querySelector("h2, .acts button").focus(); };
   return p;
 }
 
@@ -281,7 +281,7 @@ const TOOLS = {
   request_callback({ reason, summary }) { openCallback(reason, summary); return { next: "הלקוח כותב מספר טלפון בטופס שעל המסך, והנגר יחזור אליו" }; },
 };
 function openCallback(reason, summary) {
-  const box = $("dlg"); summaryOf = null;
+  const box = $("dlg"); summaryOf = null; $("shotDlg").close();
   box.innerHTML = '<h2 tabindex="-1">הנגר יחזור אליכם</h2><form id="back"><label>טלפון<input id="backTel" type="tel" required minlength="8" maxlength="20" pattern="[+]?[0-9][0-9 \\-]{7,18}" title="ספרות, רווחים ומקפים" autocomplete="tel"></label><div class="acts"><button type="submit" class="go">בקשת שיחה</button><button type="button" class="plain" id="no">חזרה לתכנון</button></div></form>';
   if (!box.open) box.showModal();
   $("no").onclick = () => box.close();
@@ -313,7 +313,7 @@ async function talk() {
         heard: (text, slot) => { if (!text) return; const line = slot?.p ?? say("", true); line.textContent = text; line.hidden = false; keep("customer", text, slot?.at); },
         said: (text) => { if (text) { say(text); keep("agent", text); document.querySelectorAll(".said").forEach((p) => { p.textContent = text; }); } },
         tool: (name, args) => TOOLS[name](args),
-        ended: (message) => { call = null; hangUp = null; nextQuestion(); document.querySelector(".incall")?.remove(); showState(""); $("caption").hidden = true; if (message) say(message); closeCall(code).catch((e) => console.error("Hangup not confirmed:", e.code)); },
+        ended: (message) => { call = null; hangUp = null; nextQuestion(); document.querySelectorAll(".incall").forEach((p) => p.remove()); showState(""); $("caption").hidden = true; if (message) say(message); closeCall(code).catch((e) => console.error("Hangup not confirmed:", e.code)); },
       },
     });
     showState("listening"); paintReady(); call.tell(stateText());
@@ -341,19 +341,20 @@ $("dlg").addEventListener("close", () => { summaryOf = null; });
 async function showShot(button, said, s, price) {
   button.disabled = true; said.textContent = "";
   try {
-    const blob = await drawPicture(view, s, price); if (!button.isConnected) return; // the wardrobe changed meanwhile
+    const blob = await drawPicture(view, s, price); if (!button.isConnected || !$("dlg").open) return; // changed or closed meanwhile
     const box = $("shotDlg"), url = URL.createObjectURL(blob);
     $("shotImg").src = url; $("shotImg").alt = `הדמיה של ארון, רוחב ${s.width}, גובה ${s.height}, עומק ${s.depth} ס״מ. ${price ? `${price}, הערכה בלבד` : "המחיר יגיע מהנגר"}`;
     $("shotDone").textContent = "";
     $("shotGet").onclick = async () => { $("shotDone").textContent = await savePicture(blob, fileName(s)); };
     $("shotShut").onclick = () => box.close();
-    box.onclose = () => { URL.revokeObjectURL(url); (button.isConnected ? button : $("dlg").querySelector("h2"))?.focus(); };
+    box.onclose = () => { URL.revokeObjectURL(url); box.querySelector(".incall")?.remove(); (button.isConnected ? button : $("dlg").querySelector("h2"))?.focus(); };
+    if (call) box.append(callPanel());
     box.showModal();
-  } catch (e) { console.error("Picture failed:", e); said.textContent = "לא הצלחנו להכין את התמונה. נסו שוב."; }
+  } catch (e) { console.error("Picture failed:", e); said.textContent = "לא הצלחנו להכין את התמונה. נסו שוב."; button.disabled = false; button.focus(); }
   finally { button.disabled = false; }
 }
 function openSummary() {
-  const s = spec, box = $("dlg"); summaryOf = s; answered = false;
+  const s = spec, box = $("dlg"); summaryOf = s; answered = false; $("shotDlg").close(); // an old picture never covers a new summary
   box.innerHTML = `<h2 tabindex="-1">הכול נכון?</h2><div class="two"><div>${drawing(s)}</div><div><p>${facts(s)}</p><div id="after"><div class="acts"><button class="go" id="yes">המידות נכונות</button><button class="plain" id="no">חזרה לתיקון</button></div></div></div></div>`;
   if (!box.open) box.showModal();
   box.querySelector("h2").focus();

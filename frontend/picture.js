@@ -7,7 +7,9 @@ export const fileName = (s) => `aron-${s.width}x${s.height}x${s.depth}.jpg`;
 export const usesShareMenu = (nav) => /iP(hone|ad|od)/.test(nav.userAgent) || (nav.platform === "MacIntel" && nav.maxTouchPoints > 1);
 
 export async function drawPicture(view, s, price) {
-  await Promise.all([500, 700, 800].map((w) => document.fonts.load(`${w} 60px Heebo`, "א1")));
+  // A font or a texture that fails or hangs does not stop the picture.
+  const parts = [view.ready, ...[500, 700, 800].map((w) => document.fonts.load(`${w} 60px Heebo`, "א1"))];
+  await Promise.race([Promise.allSettled(parts), new Promise((done) => { setTimeout(done, 5000); })]);
   const H = 1960, c = Object.assign(document.createElement("canvas"), { width: W, height: H }), g = c.getContext("2d");
   g.fillStyle = "#ebe7e1"; g.fillRect(0, 0, W, SHOT); g.drawImage(view.snapshot(W, SHOT), 0, 0);
   g.fillStyle = "#fff"; g.fillRect(0, SHOT, W, H - SHOT);
@@ -25,7 +27,7 @@ export async function savePicture(blob, name, nav = navigator) {
   const file = new File([blob], name, { type: blob.type });
   if (usesShareMenu(nav) && nav.canShare?.({ files: [file] })) {
     try { await nav.share({ files: [file] }); return ""; }
-    catch (e) { if (e.name === "AbortError") return ""; } // closed by the user; any other failure falls through to a download
+    catch (e) { if (["AbortError", "InvalidStateError"].includes(e.name)) return ""; } // closed by the user, or already open; any other failure falls through to a download
   }
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);

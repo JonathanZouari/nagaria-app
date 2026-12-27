@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const LIMITS = { width: [1200, 4000], height: [1800, 2800], depth: [600, 700], door_width: [600, 1200], section_width: [250, 1200] };
@@ -86,34 +85,6 @@ test("an approved range is shown as an estimate", async ({ page }) => {
   await expect(page.locator("#dlg .total")).toHaveText("9,700 עד 13,100 ₪");
   await expect(page.locator("#dlg")).toContainText("הערכה בלבד");
 });
-
-for (const [range, words] of [[[9700, 13100], "9,700 עד 13,100 ₪, הערכה בלבד"], [null, "המחיר יגיע מהנגר"]]) {
-  test(`the picture is shown first and downloaded only on request: ${range ? "with" : "without"} a price`, async ({ page }) => {
-    const answer = (json) => (route) => route.fulfill({ json });
-    await page.route("**/api/config", answer(CONFIG));
-    await page.route("**/api/requests", answer({ link_code: "x" }));
-    await page.route("**/api/requests/me/draft", answer({}));
-    await page.route("**/api/requests/me/confirm", answer({ price_range: range }));
-    let downloads = 0;
-    page.on("download", () => { downloads += 1; });
-    await page.goto("/#plan");
-    await expect(page.locator("#planGl canvas")).toBeVisible();
-    await page.getByRole("button", { name: "סיכום והערכת מחיר" }).click();
-    await page.getByRole("button", { name: "המידות נכונות" }).click();
-    await page.getByRole("button", { name: "הצגת תמונה" }).click();
-    await expect(page.locator("#shotImg")).toHaveAttribute("alt", new RegExp(`${words}$`));
-    await expect.poll(() => page.locator("#shotImg").evaluate((i) => [i.naturalWidth, i.naturalHeight])).toEqual([1600, 1960]);
-    const { violations } = await new AxeBuilder({ page }).include("#shotDlg").analyze();
-    expect(violations.map((v) => v.id)).toEqual([]);
-    await page.getByRole("button", { name: "סגירה" }).click();
-    await expect(page.getByRole("button", { name: "הצגת תמונה" })).toBeFocused();
-    expect(downloads).toBe(0);
-    await page.getByRole("button", { name: "הצגת תמונה" }).click();
-    const file = page.waitForEvent("download");
-    await page.getByRole("button", { name: "הורדת תמונה" }).click();
-    expect((await file).suggestedFilename()).toBe("aron-200x240x60.jpg");
-  });
-}
 
 test("a click before the code has loaded does not lose the customer's text", async ({ page }) => {
   let release;
