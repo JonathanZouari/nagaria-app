@@ -91,6 +91,28 @@ test("the agent shows the summary, and only then the contact form", async ({ pag
   await expect(page.locator("#send")).toBeVisible();
 });
 
+test("the picture keeps the call in reach, and a change by voice closes it", async ({ page }) => {
+  await start(page);
+  await page.locator("#finish").click();
+  const show = async () => {
+    await page.getByRole("button", { name: "המידות נכונות" }).click();
+    await page.getByRole("button", { name: "הצגת תמונה" }).click();
+    await expect(page.locator("#shotDlg")).toBeVisible();
+  };
+  await show();
+  await page.evaluate(() => window.hear({ type: "response.output_audio_transcript.done", transcript: "יפה מאוד." }));
+  await expect(page.locator("#shotDlg .said")).toHaveText("יפה מאוד.");
+  await page.evaluate((call) => window.hear({ type: "response.done", response: { status: "completed", output: [call] } }), wide);
+  await expect(page.locator("#shotDlg")).toBeHidden();
+  await expect(page.locator("#dlg svg").first()).toContainText("240");
+  await show();
+  await expect(page.locator("#shotImg")).toHaveAttribute("alt", /רוחב 240/);
+  await page.locator("#shotDlg").getByRole("button", { name: "סיום השיחה הקולית" }).click();
+  expect(await page.evaluate(() => window.stopped)).toBe(1);
+  await expect(page.locator(".incall")).toHaveCount(0);
+  await expect(page.locator("#shotGet")).toBeFocused();
+});
+
 test("leaving while it connects closes the microphone", async ({ page }) => {
   let release; const held = new Promise((r) => { release = r; });
   await page.route("**/api/requests/me/voice", async (route) => { await held; await route.fulfill({ json: { sdp: "v=0", conversation_id: "k", max_seconds: 600 } }).catch(() => {}); });
