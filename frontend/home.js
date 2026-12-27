@@ -19,7 +19,9 @@ export function offset(name) {
 
 const LABELS = [["door_wood", "דלת אגוז", 0, 0.35], ["door_mirror", "דלת מראה", 0, 0.35], ["drawer", "מגירות", 0, 0], ["shelf_r", "מדפים", 0, 0], ["rail", "מוט תלייה", 0, 0], ["top", "לוח עליון", 0, 0], ["back", "גב", -0.55, -0.3]];
 
-export async function startHome(stage, scroller, still) {
+const STEPS = [[0, "הארון סגור: דלת אגוז ודלת מראה"], [0.36, "הדלתות זזות הצידה, ורואים את הפנים"], [0.7, "המגירות, המדפים ומוט התלייה יוצאים"], [1, "כל החלקים מופרדים, עם השמות שלהם"]];
+
+export async function startHome(stage, scroller, onStill) {
   const view = new View(stage.querySelector(".gl"));
   let model;
   try { model = await loadModel("wardrobe.glb"); }
@@ -59,12 +61,17 @@ export async function startHome(stage, scroller, still) {
       el.style.opacity = show; el.style.transform = `translate(-50%,-50%) translate(${((v.x + 1) / 2) * view.w}px,${((1 - v.y) / 2) * view.h}px)`;
     }
   };
-  const set = (x) => { e = x; stage.style.setProperty("--e", x); hero.inert = x > 0.3; view.dirty = true; };
-  if (still) { let on = 0; stage.querySelector("#apart").onclick = () => set((on = 1 - on)); }
-  else {
-    const read = () => { const r = scroller.getBoundingClientRect(); set(explodeAt(Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight))))); };
-    addEventListener("scroll", read, { passive: true }); addEventListener("resize", read); read();
-  }
+  let still = false, step = 0;
+  const set = (x) => { e = x; stage.style.setProperty("--e", x); hero.inert = x > 0.3 && !(still && !wide); view.dirty = true; };
+  const show = (n) => {
+    step = Math.min(STEPS.length - 1, Math.max(0, n)); set(STEPS[step][0]);
+    stage.querySelector("#stepText").textContent = `${step + 1} מתוך ${STEPS.length}: ${STEPS[step][1]}`;
+    stage.querySelector("#stepBack").setAttribute("aria-disabled", step === 0); stage.querySelector("#stepOn").setAttribute("aria-disabled", step === STEPS.length - 1);
+  };
+  stage.querySelector("#stepBack").onclick = () => show(step - 1); stage.querySelector("#stepOn").onclick = () => show(step + 1);
+  const read = () => { if (still) return; const r = scroller.getBoundingClientRect(); set(explodeAt(Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight))))); };
+  addEventListener("scroll", read, { passive: true }); addEventListener("resize", read);
+  onStill((on) => { still = on; if (on) show(0); else read(); });
   stage.classList.add("ready");
   return view;
 }

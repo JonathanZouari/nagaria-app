@@ -1,4 +1,4 @@
-// Picture of the wardrobe for sharing: the 3D view, the sizes and the price range.
+// Picture of the wardrobe for sharing: the 3D view, the sizes and the price range, if there is one.
 const W = 1600, SHOT = 1460;
 
 export const fileName = (s) => `aron-${s.width}x${s.height}x${s.depth}.jpg`;
@@ -6,7 +6,7 @@ export const fileName = (s) => `aron-${s.width}x${s.height}x${s.depth}.jpg`;
 // iPhone and iPad: only the share menu can put a picture in Photos. iPadOS reports itself as a Mac with a touch screen.
 export const usesShareMenu = (nav) => /iP(hone|ad|od)/.test(nav.userAgent) || (nav.platform === "MacIntel" && nav.maxTouchPoints > 1);
 
-export async function drawPicture(view, s, priceText) {
+export async function drawPicture(view, s, price) {
   await Promise.all([500, 700, 800].map((w) => document.fonts.load(`${w} 60px Heebo`, "א1")));
   const H = 1960, c = Object.assign(document.createElement("canvas"), { width: W, height: H }), g = c.getContext("2d");
   g.fillStyle = "#ebe7e1"; g.fillRect(0, 0, W, SHOT); g.drawImage(view.snapshot(W, SHOT), 0, 0);
@@ -15,8 +15,8 @@ export async function drawPicture(view, s, priceText) {
   const line = (text, y, font, color) => { g.font = `${font} Heebo, Arial`; g.fillStyle = color; g.fillText(text, W / 2, SHOT + y); };
   line(s.type === "sliding" ? "ארון הזזה" : "ארון פתיחה", 110, "700 64px", "#211d1a");
   line(`רוחב ${s.width} · גובה ${s.height} · עומק ${s.depth} ס״מ`, 200, "500 56px", "#211d1a");
-  line(priceText, 330, "800 100px", "#5a3823");
-  line("הדמיה. מחיר לדוגמה בלבד", 430, "700 50px", "#6b5d51");
+  line(price || "המחיר יגיע מהנגר", 330, price ? "800 100px" : "800 72px", "#5a3823");
+  line(price ? "הדמיה. הערכה בלבד" : "הדמיה בלבד", 430, "700 50px", "#6b5d51");
   return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("The picture is empty"))), "image/jpeg", 0.92));
 }
 

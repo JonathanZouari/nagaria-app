@@ -1,0 +1,20 @@
+{
+	admin off
+}
+:{$PORT:8080} {
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	# One address for site and API: each environment sets its own BACKEND_URL.
+	handle /api/* {
+		reverse_proxy {$BACKEND_URL}
+	}
+	handle {
+		root * /srv
+		encode
+		file_server
+	}
+}

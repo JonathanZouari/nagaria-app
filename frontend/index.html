@@ -11,13 +11,23 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 </head>
 <body>
+<button type="button" id="skip" class="skip">דילוג לתוכן</button>
 <header class="top">
   <a class="name" href="#home">הנגרייה</a>
   <nav aria-label="ראשי"><a href="#home">דף הבית</a><a href="#plan">תכנון ארון</a><a href="#workshop">מסך הנגר</a></nav>
+  <button type="button" class="plain" id="access" popovertarget="accessMenu">נגישות</button>
   <button id="mode" type="button" aria-label="מעבר למצב כהה"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
 </header>
+<div id="accessMenu" class="menu" popover role="group" aria-label="התאמות נגישות">
+  <b id="textSize">גודל הטקסט</b><div class="seg" role="group" aria-labelledby="textSize"><button type="button" data-text="100">100%</button><button type="button" data-text="125">125%</button><button type="button" data-text="150">150%</button></div>
+  <label class="check"><input type="checkbox" id="a-contrast"> ניגודיות גבוהה</label>
+  <label class="check"><input type="checkbox" id="a-still"> עצירת תנועה</label>
+  <label class="check"><input type="checkbox" id="a-captions"> כתוביות בשיחה עם הסוכן</label>
+  <button type="button" class="plain" id="a-reset">חזרה להגדרות הרגילות</button>
+  <button type="button" class="plain" id="a-ask">פנייה בנושא נגישות</button>
+</div>
 
-<main id="home" class="page">
+<main id="home" class="page" aria-label="דף הבית">
   <section class="scroller" id="scroller">
     <div class="stage" id="stage">
       <img class="poster" src="poster.webp" alt="ארון הזזה לבן עם דלת אגוז ודלת מראה">
@@ -26,12 +36,12 @@
         <h1>הארון שלכם, בדיוק במידה</h1>
         <p>ספרו מה אתם צריכים, או כתבו מידות. הארון נבנה מולכם בתלת-ממד.</p>
         <form class="talk" id="startForm">
-          <div class="say"><button type="button" class="mic" aria-pressed="false" aria-label="דיבור"></button><input id="startText" autocomplete="off" aria-label="איזה ארון תרצו" placeholder="ארון הזזה, שני מטר, ארבע מגירות"></div>
+          <div class="say"><button type="button" class="mic" aria-pressed="false" aria-label="דיבור"></button><input id="startText" type="text" autocomplete="off" aria-label="איזה ארון תרצו" placeholder="ארון הזזה, שני מטר, ארבע מגירות"></div>
           <div class="sizes"><label>רוחב<input id="sW" type="number" inputmode="numeric" placeholder="200"></label><label>גובה<input id="sH" type="number" inputmode="numeric" placeholder="240"></label><label>עומק<input id="sD" type="number" inputmode="numeric" placeholder="60"></label><span>ס״מ</span></div>
-          <button class="go">בנו לי את הארון</button><p class="hear" role="status"></p>
+          <button type="submit" class="go" disabled>בנו לי את הארון</button><p class="hear" role="status"></p>
         </form>
       </div>
-      <button id="apart" type="button" class="plain">פירוק והרכבה</button>
+      <div class="stepper" role="group" aria-label="שלבי הארון"><button type="button" class="plain" id="stepBack">הקודם</button><p id="stepText" role="status"></p><button type="button" class="plain" id="stepOn">הבא</button></div>
     </div>
   </section>
   <section class="band"><h2>איך זה עובד</h2>
@@ -42,20 +52,31 @@
   <footer>אבטיפוס. השם, הטקסטים והמחירים הם דוגמה בלבד.</footer>
 </main>
 
-<main id="plan" class="page plan" hidden>
-  <section class="view"><div class="bar" role="group" aria-label="תצוגה"><button type="button" id="v3d" aria-pressed="true">תלת-ממד</button><button type="button" id="v2d" aria-pressed="false">שרטוט</button><button type="button" id="open" aria-pressed="false">להציץ פנימה</button></div>
-    <div class="gl" id="planGl"></div><div id="sheet" class="sheet" hidden></div><p class="sum" id="sum"></p></section>
+<main id="plan" class="page plan" aria-label="תכנון ארון" hidden>
+  <h1 class="vh">תכנון ארון</h1>
+  <section class="view"><div class="bar" role="group" aria-label="תצוגה"><button type="button" id="v3d" aria-pressed="true">תלת-ממד</button><button type="button" id="v2d" aria-pressed="false">שרטוט</button><button type="button" id="open" aria-pressed="false">להציץ פנימה</button><button type="button" id="turnL" aria-label="סיבוב הארון שמאלה">↶</button><button type="button" id="turnR" aria-label="סיבוב הארון ימינה">↷</button></div>
+    <div class="gl" id="planGl"></div><div id="sheet" class="sheet" hidden></div><p class="caption" id="caption" aria-hidden="true" hidden></p><p class="sum" id="sum"></p></section>
   <aside class="panel">
     <div class="agent"><div class="wave" id="wave" aria-hidden="true"></div><div id="log" class="log" role="log"></div>
-      <form class="say" id="planForm"><button type="button" class="mic" aria-pressed="false" aria-label="דיבור"></button><input id="planText" autocomplete="off" aria-label="הודעה לסוכן" placeholder="למשל: גובה שתיים ארבעים"><button class="send">שליחה</button></form><p class="hear" role="status"></p></div>
+      <form class="say" id="planForm"><button type="button" class="mic" id="talk" aria-pressed="false" aria-label="שיחה קולית עם הסוכן"></button><input id="planText" type="text" autocomplete="off" aria-label="הודעה לסוכן" placeholder="למשל: גובה שתיים ארבעים"><button type="submit" class="send">שליחה</button></form><p class="hear" id="callState" role="status"></p></div>
+    <div id="ready" class="answers" role="group" aria-label="תשובות מוכנות"></div>
+    <p id="changed" class="vh" role="status"></p>
+    <button type="button" class="plain" id="undo" disabled>ביטול השינוי האחרון</button>
     <div id="controls" class="controls"></div>
+    <details class="cells" open><summary>הארון בטבלה</summary><div id="cells" tabindex="0" role="group" aria-label="טבלת הארון"></div></details>
     <button type="button" class="go wide" id="finish">סיכום והערכת מחיר</button>
   </aside>
 </main>
 
-<main id="workshop" class="page" hidden><div class="boardhead"><h1>בקשות</h1><p class="note">הבקשות והמחירים סינתטיים. בקשה ששולחים ממסך התכנון מופיעה כאן, ונשמרת רק בדפדפן הזה.</p></div><div class="board" id="board"></div></main>
-<dialog id="dlg"></dialog>
-<dialog id="shotDlg" aria-label="תמונת הארון"><img id="shotImg" alt=""><div class="acts"><button type="button" class="go save" id="shotGet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>הורדת תמונה</button><button type="button" class="plain" id="shotShut">סגירה</button><span role="status" id="shotDone"></span></div></dialog>
+<main id="workshop" class="page" aria-label="מסך הנגר" hidden>
+  <div class="boardhead"><h1>מסך הנגר</h1><p class="warn">המסך פתוח לכולם עד שתהיה כניסה מאובטחת. להזין כאן רק פרטים מומצאים.</p>
+    <div class="acts" role="group" aria-label="תצוגה"><button type="button" class="plain" id="wBoard" aria-pressed="true">בקשות</button><button type="button" class="plain" id="wPrices" aria-pressed="false">מחירון והגדרות</button><button type="button" class="plain" id="wLink">שליחת קישור בווטסאפ</button></div>
+    <p id="wState" role="status"></p></div>
+  <div id="wBody"></div>
+</main>
+<main id="quote" class="page quote" aria-label="ההצעה שלכם" hidden></main>
+<dialog id="dlg" aria-label="פרטי הארון"></dialog>
+<dialog id="shotDlg" aria-label="תמונת הארון"><img id="shotImg" src="data:," alt=""><div class="acts"><button type="button" class="go save" id="shotGet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>הורדת תמונה</button><button type="button" class="plain" id="shotShut">סגירה</button><span role="status" id="shotDone"></span></div></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>

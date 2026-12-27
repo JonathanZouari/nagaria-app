@@ -4,11 +4,11 @@ A Hebrew web app for a carpenter's workshop. Customers describe a wardrobe by vo
 
 **Status:** specification and prototype. Not ready for real customers. All prices and sample requests are synthetic.
 
-## Try the prototype
+## Run it
 
-    python -m http.server -d frontend
+    docker compose up --build --wait
 
-Open http://localhost:8000. It needs an internet connection for Three.js and the font.
+Open http://localhost:8080. It needs an internet connection for Three.js and the font. The other commands are in [CLAUDE.md](CLAUDE.md).
 
 ## Documentation
 
