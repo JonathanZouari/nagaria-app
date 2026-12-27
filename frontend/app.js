@@ -1,4 +1,5 @@
 import { START, DIMS, COLORS, parse, apply, change, doorsFor, parts, price, setSectionCount, setSectionWidth } from "./model.js";
+import { drawPicture, fileName, savePicture } from "./picture.js";
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const esc = (t) => String(t).replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`), nis = (n) => n.toLocaleString("he-IL") + " ₪";
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("nagar-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("nagar-" + k, JSON.stringify(v)); } catch { /* private window: keep working without saving */ } } };
@@ -149,6 +150,20 @@ $("startForm").onsubmit = (e) => {
   e.target.reset(); location.hash = "plan";
 };
 
+async function showShot(button, said, s, priceText) {
+  button.disabled = true; said.textContent = "";
+  try {
+    const blob = await drawPicture(view, s, priceText), box = $("shotDlg"), url = URL.createObjectURL(blob);
+    $("shotImg").src = url; $("shotImg").alt = `הדמיה של ארון, רוחב ${s.width}, גובה ${s.height}, עומק ${s.depth} ס״מ. ${priceText}. מחיר לדוגמה בלבד`;
+    $("shotDone").textContent = "";
+    $("shotGet").onclick = async () => { $("shotDone").textContent = await savePicture(blob, fileName(s)); };
+    $("shotShut").onclick = () => box.close();
+    box.onclose = () => { URL.revokeObjectURL(url); button.focus(); };
+    box.showModal();
+  } catch (e) { console.error("Picture failed:", e); said.textContent = "לא הצלחנו להכין את התמונה. נסו שוב."; }
+  button.disabled = false;
+}
+
 // ---- summary, then a price range, then the workshop
 const TAG = '<p class="warn">המחירים באבטיפוס סינתטיים, ואסור להציג אותם ללקוח אמיתי.</p>';
 const count = (n, one, many) => (n === 0 ? "" : n === 1 ? `, ${one}` : `, ${n} ${many}`);
@@ -158,8 +173,9 @@ $("finish").onclick = () => {
   box.innerHTML = `<h2>הכול נכון?</h2><div class="two"><div>${drawing(s)}</div><div><p>${facts(s)}</p><div id="after"><div class="acts"><button class="go" id="yes">המידות נכונות</button><button class="plain" id="no">חזרה לתיקון</button></div></div></div></div>`;
   box.showModal(); $("no").onclick = () => box.close();
   $("yes").onclick = () => {
-    const [lo, hi] = price(s, catalog).range;
-    $("after").innerHTML = `<p class="total">${lo.toLocaleString("he-IL")} עד ${nis(hi)}</p><p>הערכה בלבד. המחיר הסופי ייקבע אחרי בדיקה ומדידה.</p>${TAG}<form id="send"><label>שם<input id="who" required maxlength="40"></label><label>טלפון<input id="tel" type="tel" required maxlength="20"></label><p class="note">באבטיפוס הפרטים נשמרים רק בדפדפן הזה.</p><div class="acts"><button class="go">שליחה לנגר</button></div></form>`;
+    const [lo, hi] = price(s, catalog).range, range = `${lo.toLocaleString("he-IL")} עד ${nis(hi)}`;
+    $("after").innerHTML = `<p class="total">${range}</p><p>הערכה בלבד. המחיר הסופי ייקבע אחרי בדיקה ומדידה.</p>${TAG}<div class="shot" id="shotRow"><button type="button" class="plain save" id="shot" aria-haspopup="dialog">הצגת תמונה</button><span role="status" id="shotSaid"></span></div><form id="send"><label>שם<input id="who" required maxlength="40"></label><label>טלפון<input id="tel" type="tel" required maxlength="20"></label><p class="note">באבטיפוס הפרטים נשמרים רק בדפדפן הזה.</p><div class="acts"><button class="go">שליחה לנגר</button></div></form>`;
+    $("shotRow").hidden = !view; $("shot").onclick = () => showShot($("shot"), $("shotSaid"), s, range);
     $("send").onsubmit = (e) => { e.preventDefault(); save([{ id: "R" + Date.now(), name: $("who").value.trim(), tel: $("tel").value.trim(), spec: s, stage: 0, at: Date.now() }, ...cards()]); box.close(); location.hash = "workshop"; };
   };
 };

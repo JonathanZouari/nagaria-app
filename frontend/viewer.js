@@ -63,7 +63,7 @@ export class View {
     Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -3, near: 1, far: 16 });
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.2 }));
     this.floor.receiveShadow = true;
-    this.scene.add(sun, this.floor);
+    this.scene.add(sun, this.floor); this.sun = sun;
     this.camera = new THREE.PerspectiveCamera(26, 1, 0.1, 60);
     this.dirty = true; this.visible = true; this.onFrame = null;
     if (orbit) {
@@ -90,6 +90,20 @@ export class View {
     this.model = m; this.scene.add(m);
     m.traverse((o) => { if (o.isMesh && o.material.metalness === 1 && o.material.roughness < 0.1) { o.material.envMap = this.scene.environment; o.material.envMapIntensity = 2.2; } });
     this.dirty = true;
+  }
+  // Draws the model from the current angle at w x h and returns a 2D copy; the screen view is restored after.
+  snapshot(w, h) {
+    const cam = this.camera, ratio = this.renderer.getPixelRatio(), pos = cam.position.clone(), sun = this.sun.position.clone();
+    const f = this.fit(new THREE.Box3().setFromObject(this.model), pos.clone().sub(this.controls.target), w / h, 1.15);
+    this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false);
+    cam.aspect = w / h; cam.updateProjectionMatrix(); cam.position.copy(f.center).addScaledVector(f.dir, f.dist);
+    this.sun.position.set(0, 7, 2.4); // higher sun, no side angle: the shadow stays inside the picture
+    this.renderer.render(this.scene, cam);
+    const copy = Object.assign(document.createElement("canvas"), { width: w, height: h });
+    copy.getContext("2d").drawImage(this.renderer.domElement, 0, 0); // same task as render, or the canvas is already empty
+    cam.position.copy(pos); this.sun.position.copy(sun);
+    this.renderer.setPixelRatio(ratio); this.resize(); this.dirty = true;
+    return copy;
   }
   // Camera distance at which every corner of box fits, looking along -dir.
   fit(box, dir, aspect = this.w / this.h, margin = 1.08) {
