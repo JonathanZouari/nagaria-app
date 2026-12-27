@@ -83,3 +83,4 @@ dialog .check{display:flex;align-items:center;gap:10px;min-height:46px}dialog .c
 @media(max-width:860px){.big .top{position:static}
 .still .stage{height:auto;padding-bottom:70vh}.still .hero{opacity:1;position:relative;inset:auto;padding:20px 16px}.still .gl,.still .tags{inset:auto 0 0;height:70vh}.still .poster{top:auto;bottom:0;transform:none}}
 .wall{display:block;width:100%;height:auto;border-radius:var(--r)}dialog input[type=file]{height:auto;padding:8px}
+.save{display:inline-flex;align-items:center;gap:8px;font-weight:700}.shot{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0 20px}.shot .save{border:2px solid var(--walnut)}#shotDlg{width:fit-content;max-width:calc(100vw - 24px)}#shotImg{display:block;max-width:100%;max-height:calc(92vh - 130px);margin:auto}#shotDlg .acts{align-items:center}
